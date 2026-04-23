@@ -37,6 +37,23 @@ const accent = {
 // Wir überschreiben die Standard-Tailwind-Farbe "stone", weil die bestehende App
 // durchgehend stone-Klassen verwendet — so bleiben die bestehenden
 // Klassennamen im Code gültig, es verschiebt sich nur die Anmutung.
+// Warme Braun-Palette (Wittigs Arzt-Farbe). Tailwind hat kein offizielles "brown",
+// deshalb als eigenständige Palette definiert. Die 500er ist das sichtbare "Dunkelbraun"
+// für Dot/Border, die 200er das Block-Hintergrund-Äquivalent.
+const brown = {
+  50:  '#faf4ef',
+  100: '#f1e4d7',
+  200: '#dfc4a8',
+  300: '#c79f7a',
+  400: '#ad7c53',
+  500: '#8b5e3c',
+  600: '#6f4a30',
+  700: '#563826',
+  800: '#3f2a1c',
+  900: '#2a1c13',
+  950: '#1a110b',
+};
+
 const neutral = {
   50:  '#fbfbfb',
   100: '#f6f6f6',
@@ -61,6 +78,7 @@ export default {
       colors: {
         brand,
         accent,
+        brown,
         stone: neutral,
       },
       fontFamily: {

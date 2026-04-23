@@ -4,12 +4,12 @@
 
 **Öffne diesen Link auf deinem iPhone/iPad in Safari:**
 
-👉 **<https://litter.catbox.moe/h7vkcz.html>** 👈
+👉 **<https://litter.catbox.moe/h1me65.html>** 👈
 
 - Funktioniert sofort, ohne Anmeldung, ohne GitHub-Konto.
-- Hochgeladen am 23.04.2026 um 21:03 UTC (enthält das neue
-  citypraxis-angelehnte Design — Limetten-Grün, Teal-Akzente,
-  Lilex-Schrift).
+- Hochgeladen am 23.04.2026 um 21:21 UTC (enthält das citypraxis-
+  angelehnte Design + die neuen Arzt-Farben + die feineren
+  Besetzungs­ziele in 7 Zeitfenstern).
 - **Verfällt nach 72 Stunden** (Dienst löscht Dateien automatisch).
 - Wenn der Link abgelaufen ist, sag mir einfach Bescheid — ich lade
   sofort eine neue Version hoch.
@@ -77,24 +77,50 @@ weniger Sekunden einen neuen an.
 
 ---
 
-## 🎨 Neues Design (Stand: dieser PR)
+## 🎨 Design (citypraxis.de-Stil)
 
-Die App-Optik ist an das Erscheinungsbild von
-[www.citypraxis.de](https://www.citypraxis.de) angelehnt:
+- **Primärfarbe** Limetten-Grün `#a9d600` (Buttons, aktive Tabs).
+- **Akzentfarbe** Teal `#3bafbf` (HBR/HBA/VSS/ST-Labels, HB-Tag-Markierungen,
+  „Ohne Zimmer"-Zone).
+- **Schriftart** Lilex (Google Fonts, wie citypraxis.de).
+- **Neutrale Töne** kühles Blaugrau `#333c4e` / `#fbfbfb`.
 
-- **Primärfarbe** Limetten-Grün `#a9d600` (für Buttons, aktive Tabs,
-  Sektionsmarker).
-- **Akzentfarbe** Teal `#3bafbf` (für die „Ohne Zimmer"-Zone,
-  HBR/HBA/VSS/ST-Labels und HB-Tag-Markierungen).
-- **Schriftart** Lilex — dieselbe Schrift wie auf citypraxis.de.
-- **Neutrale Graustufen** auf das kühlere Blaugrau `#333c4e` / `#fbfbfb`
-  umgestellt (an die Site angepasst).
-- **App-Icon** neu im Praxis-Branding.
+## 🎨 Arzt-Identifikationsfarben (Stand: dieser PR)
 
-Semantische Amber-Töne bleiben erhalten (Validierungs-Warnungen,
-Diskrepanz-Panels, mittlere Stufe im Vertretungsassistenten) — weil
-„Amber" dort eine inhaltliche Bedeutung hat. Das Branding betrifft nur
-die neutralen UI-Elemente.
+| Arzt | Farbe |
+|---|---|
+| Dr. Frohmut Helmes | Rot |
+| Christine Dürr | Lila (Violet) |
+| Dr. Alexandra Beiche | Gelb |
+| Dr. Felix Helmes | Orange |
+| Dr. Helmut Elsässer | Blau |
+| Bettina Könneke | Limette |
+| Dr. Simone Wittig | Dunkelbraun |
+| Caro Lutz | Rosé |
+| Daniel Neumann | Smaragd (Emerald) |
+| Leo Saitta | Cyan |
+| Sarina Appelt | Indigo |
+| Christine Kühn | Pink |
+| Tini Sellenthin | Amber |
+
+## ✅ Besetzungs-Ziele (neu)
+
+Die App prüft automatisch 7 Zeitfenster pro Werktag:
+
+| Zeitfenster | Min. Ärzt:innen | Hinweis |
+|---|---|---|
+| 07:00 – 08:00 | 1 | Frühstart |
+| 08:00 – 11:00 | 3 | Kern-Vormittag |
+| 11:00 – 12:00 | 2 | Spät-Vormittag |
+| 12:00 – 14:00 | 1 | Mittag |
+| 14:00 – 18:00 | 3 | Kern-Nachmittag |
+| 18:00 – 19:00 | 2 | Spät-Nachmittag |
+| 19:00 – 21:00 | 1 | Spätschicht, Chef bevorzugt (Nachtzuschlags-Vermeidung) |
+
+Unterbesetzungen werden als Warnung, die 21-Uhr-Schließzeit-Verletzung
+als Fehler angezeigt. Der Vertretungs-Assistent nutzt dieselben Ziele,
+um bei Urlaub/Krankheit passende Verschiebe- oder
+Einspring-Vorschläge zu generieren.
 
 ---
 

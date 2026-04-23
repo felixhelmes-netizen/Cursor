@@ -23,20 +23,23 @@ const AERZTE = [
 
 const ZIMMER = ['Zimmer 1', 'Zimmer 2', 'Zimmer 3', 'Zimmer 4', 'Zimmer 5', 'Eckzimmer', 'Langes Zimmer'];
 
+// Arzt-Identifikationsfarben (Wunsch: Frohmut rot, Dürr lila, Beiche gelb,
+// Felix orange, Elsässer blau, Könneke limette, Wittig dunkelbraun).
+// Die restlichen Ärzt:innen bekommen freie, gut unterscheidbare Farben.
 const ARZT_FARBEN = {
-  frohmut:    { bg: 'bg-sky-200',      border: 'border-sky-500',      text: 'text-sky-950',      dot: 'bg-sky-500' },
-  duerr:      { bg: 'bg-rose-200',     border: 'border-rose-500',     text: 'text-rose-950',     dot: 'bg-rose-500' },
-  beiche:     { bg: 'bg-violet-200',   border: 'border-violet-500',   text: 'text-violet-950',   dot: 'bg-violet-500' },
-  felix:      { bg: 'bg-amber-200',    border: 'border-amber-500',    text: 'text-amber-950',    dot: 'bg-amber-500' },
-  elsaesser:  { bg: 'bg-emerald-200',  border: 'border-emerald-500',  text: 'text-emerald-950',  dot: 'bg-emerald-500' },
-  koenneke:   { bg: 'bg-fuchsia-200',  border: 'border-fuchsia-500',  text: 'text-fuchsia-950',  dot: 'bg-fuchsia-500' },
-  wittig:     { bg: 'bg-teal-200',     border: 'border-teal-500',     text: 'text-teal-950',     dot: 'bg-teal-500' },
-  caro:       { bg: 'bg-orange-200',   border: 'border-orange-500',   text: 'text-orange-950',   dot: 'bg-orange-500' },
-  daniel:     { bg: 'bg-lime-200',     border: 'border-lime-500',     text: 'text-lime-950',     dot: 'bg-lime-500' },
+  frohmut:    { bg: 'bg-red-200',      border: 'border-red-500',      text: 'text-red-950',      dot: 'bg-red-500' },
+  duerr:      { bg: 'bg-violet-200',   border: 'border-violet-500',   text: 'text-violet-950',   dot: 'bg-violet-500' },
+  beiche:     { bg: 'bg-yellow-200',   border: 'border-yellow-500',   text: 'text-yellow-950',   dot: 'bg-yellow-500' },
+  felix:      { bg: 'bg-orange-200',   border: 'border-orange-500',   text: 'text-orange-950',   dot: 'bg-orange-500' },
+  elsaesser:  { bg: 'bg-blue-200',     border: 'border-blue-500',     text: 'text-blue-950',     dot: 'bg-blue-500' },
+  koenneke:   { bg: 'bg-lime-200',     border: 'border-lime-500',     text: 'text-lime-950',     dot: 'bg-lime-500' },
+  wittig:     { bg: 'bg-brown-200',    border: 'border-brown-500',    text: 'text-brown-900',    dot: 'bg-brown-500' },
+  caro:       { bg: 'bg-rose-200',     border: 'border-rose-500',     text: 'text-rose-950',     dot: 'bg-rose-500' },
+  daniel:     { bg: 'bg-emerald-200',  border: 'border-emerald-500',  text: 'text-emerald-950',  dot: 'bg-emerald-500' },
   leo:        { bg: 'bg-cyan-200',     border: 'border-cyan-500',     text: 'text-cyan-950',     dot: 'bg-cyan-500' },
   sarina:     { bg: 'bg-indigo-200',   border: 'border-indigo-500',   text: 'text-indigo-950',   dot: 'bg-indigo-500' },
   christineK: { bg: 'bg-pink-200',     border: 'border-pink-500',     text: 'text-pink-950',     dot: 'bg-pink-500' },
-  tini:       { bg: 'bg-yellow-200',   border: 'border-yellow-500',   text: 'text-yellow-950',   dot: 'bg-yellow-500' },
+  tini:       { bg: 'bg-amber-200',    border: 'border-amber-500',    text: 'text-amber-950',    dot: 'bg-amber-500' },
 };
 
 const WOCHENTAGE = [
@@ -280,50 +283,58 @@ function validateWoche(plan, aerzte) {
       }
     }
 
-    // === NEUE REGEL 1: Mindestens ein Arzt bis 21 Uhr anwesend (Mo-Do) ===
+    // === BESETZUNGS-ZIELE (aus BESETZUNGS_ZIELE-Tabelle) ===
+    // Sammle alle "echten" Praxis-Anwesenheits-Blöcke (Flex-Tage und aktive HB-Puffer
+    // zählen nicht als Praxis-Anwesenheit).
     const alleArzteBloecke = [];
     for (const a of aerzte) {
       const e = plan[a.id]?.[tag.id];
       if (e?.status !== 'arbeit') continue;
+      if (a.rolle !== 'chef' && ASSIS_NORMAL[a.id]?.[tag.id]?.flex) continue;
       for (const b of (e.blocks || [])) {
-        // Flex-Tage (HB) zählen nicht als Praxis-Anwesenheit
-        if (a.rolle !== 'chef' && ASSIS_NORMAL[a.id]?.[tag.id]?.flex) continue;
+        if (b.puffer && b.pufferStatus === 'aktiv') continue;
         alleArzteBloecke.push({ s: zeitZuMin(b.s), e: zeitZuMin(b.e), arzt: a });
       }
     }
-    const spaetesteEnde = alleArzteBloecke.length ? Math.max(...alleArzteBloecke.map(x => x.e)) : 0;
-    if (spaetesteEnde < 21 * 60) {
-      alle.push({
-        arztId: null, tag: tag.id, level: 'fehler',
-        text: `${tag.label}: Praxis schließt ${minZuZeit(spaetesteEnde)} statt 21:00`,
-        loesung: 'Chef-Spätschicht bis 21:00 ergänzen oder Assi-Dienst verlängern.'
-      });
-    }
 
-    // === NEUE REGEL 2: Mindestens 2-3 Ärzte bis 19 Uhr anwesend ===
-    // Zähle Ärzte, die zwischen 18:00 und 19:00 anwesend sind (mindestens teilweise)
-    const anwesendBis19 = alleArzteBloecke.filter(x => x.s < 19*60 && x.e >= 19*60);
-    const anzahlBis19 = new Set(anwesendBis19.map(x => x.arzt.id)).size;
-    if (anzahlBis19 < 2) {
-      alle.push({
-        arztId: null, tag: tag.id, level: 'warnung',
-        text: `${tag.label}: nur ${anzahlBis19} Arzt/Ärzte bis 19:00 anwesend (Soll: 2–3)`,
-        loesung: 'Abend-Sprechstunde eines weiteren Arztes verlängern.'
-      });
-    }
-
-    // === NEUE REGEL 3: Spätschicht (19-21 Uhr) möglichst durch Chef ===
-    // Prüfe, wer zwischen 19:00 und 21:00 anwesend ist
-    const anwesend19bis21 = alleArzteBloecke.filter(x => x.s < 21*60 && x.e > 19*60);
-    const spaetChef  = anwesend19bis21.some(x => x.arzt.rolle === 'chef');
-    const spaetAssis = anwesend19bis21.filter(x => x.arzt.rolle !== 'chef');
-    if (!spaetChef && spaetAssis.length > 0) {
-      const namen = [...new Set(spaetAssis.map(x => x.arzt.kurz))].join(', ');
-      alle.push({
-        arztId: null, tag: tag.id, level: 'warnung',
-        text: `${tag.label}: Spätschicht 19–21 Uhr ohne Chef (nur ${namen})`,
-        loesung: 'Chef-Spätschicht vorziehen, um Nachtarbeitszuschlag beim Assistenten zu vermeiden. Zuschlagspflicht beginnt i.d.R. ab 20:00 (prüfen Sie den geltenden Tarif).'
-      });
+    // Für jedes Ziel-Fenster: minimale gleichzeitige Arztanzahl prüfen
+    // (in 30-Min-Raster, um einzelne Mini-Gaps zu erkennen).
+    for (const ziel of BESETZUNGS_ZIELE) {
+      const zs = zeitZuMin(ziel.start);
+      const ze = zeitZuMin(ziel.ende);
+      let minAnzahl = Infinity;
+      let minSlotStart = zs;
+      let chefInFensterVorhanden = false;
+      const assisOhneChef = new Set();
+      for (let m = zs; m < ze; m += 30) {
+        const s = m, e = m + 30;
+        const imSlot = alleArzteBloecke.filter(x => x.s < e && x.e > s);
+        const ids = new Set(imSlot.map(x => x.arzt.id));
+        if (ids.size < minAnzahl) { minAnzahl = ids.size; minSlotStart = s; }
+        const chefImSlot = imSlot.some(x => x.arzt.rolle === 'chef');
+        if (chefImSlot) chefInFensterVorhanden = true;
+        if (!chefImSlot) imSlot.filter(x => x.arzt.rolle !== 'chef').forEach(x => assisOhneChef.add(x.arzt.kurz));
+      }
+      if (minAnzahl < ziel.ziel) {
+        // 21-Uhr-Ziel ist Praxis-Policy (Öffnungszeit) → Fehler.
+        // Alle anderen Unterbesetzungen → Warnung.
+        const istSchliesszeit = ziel.ende === '21:00';
+        alle.push({
+          arztId: null, tag: tag.id,
+          level: istSchliesszeit ? 'fehler' : 'warnung',
+          text: `${ziel.start}–${ziel.ende} (${ziel.label}): nur ${minAnzahl}/${ziel.ziel} Ärzt:innen anwesend (Minimum ${minZuZeit(minSlotStart)})`,
+          loesung: istSchliesszeit
+            ? 'Chef-Spätschicht bis 21:00 ergänzen oder Assi-Dienst verlängern.'
+            : 'Sprechstunde eines weiteren Arztes in dieses Zeitfenster ziehen (verschieben statt verlängern).'
+        });
+      }
+      if (ziel.chefBevorzugt && !chefInFensterVorhanden && assisOhneChef.size > 0) {
+        alle.push({
+          arztId: null, tag: tag.id, level: 'warnung',
+          text: `${ziel.start}–${ziel.ende} (${ziel.label}): kein Chef anwesend (nur ${[...assisOhneChef].join(', ')})`,
+          loesung: 'Chef-Spätschicht vorziehen, um Nachtarbeitszuschlag beim Assistenten zu vermeiden. Zuschlagspflicht beginnt i. d. R. ab 20:00 (prüfen Sie den geltenden Tarif).'
+        });
+      }
     }
   }
   return alle;
@@ -333,14 +344,22 @@ function validateWoche(plan, aerzte) {
 // VERTRETUNGS-ENGINE — Lückenanalyse & Vorschlagsgenerator
 // ============================================================
 
-// Ziel-Besetzung pro Zeitfenster.
-// - Vormittag  07:00–12:00: 3 Ärzte
-// - Nachmittag 14:00–19:00: 3 Ärzte
-// - Spätschicht 19:00–21:00: mind. 1 Arzt, Chef bevorzugt (Nachtzuschlags-Vermeidung)
+// Ziel-Besetzung pro Zeitfenster (feiner als vorher, 7 Blöcke über den Tag).
+// Diese Tabelle treibt zwei Dinge:
+//   1. Den Vertretungs-Assistenten (erkennt Unterbesetzungs-Lücken und schlägt
+//      Verschiebungen/Einspringen vor).
+//   2. Die Wochenvalidierung (validateWoche) — jedes nicht erreichte Ziel wird
+//      als Warnung angezeigt, ein verletztes 21-Uhr-Ziel zusätzlich als Fehler.
+// Fenster mit chefBevorzugt=true lösen eine Chef-Präferenz aus (Nachtarbeits-
+// zuschlags-Vermeidung ab i.d.R. 20 Uhr im MFA-Tarif).
 const BESETZUNGS_ZIELE = [
-  { start: '07:00', ende: '12:00', ziel: 3, label: 'Vormittag',   chefBevorzugt: false },
-  { start: '14:00', ende: '19:00', ziel: 3, label: 'Nachmittag',  chefBevorzugt: false },
-  { start: '19:00', ende: '21:00', ziel: 1, label: 'Spätschicht', chefBevorzugt: true  },
+  { start: '07:00', ende: '08:00', ziel: 1, label: 'Frühstart',    chefBevorzugt: false },
+  { start: '08:00', ende: '11:00', ziel: 3, label: 'Kern-Vormittag', chefBevorzugt: false },
+  { start: '11:00', ende: '12:00', ziel: 2, label: 'Spät-Vormittag', chefBevorzugt: false },
+  { start: '12:00', ende: '14:00', ziel: 1, label: 'Mittag',       chefBevorzugt: false },
+  { start: '14:00', ende: '18:00', ziel: 3, label: 'Kern-Nachmittag', chefBevorzugt: false },
+  { start: '18:00', ende: '19:00', ziel: 2, label: 'Spät-Nachmittag', chefBevorzugt: false },
+  { start: '19:00', ende: '21:00', ziel: 1, label: 'Spätschicht',  chefBevorzugt: true  },
 ];
 
 // Arbeitet dieser Arzt im Slot [s,e)?
