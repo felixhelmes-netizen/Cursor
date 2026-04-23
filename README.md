@@ -6,71 +6,99 @@ Zimmerplan und Regelprüfung nach ArbZG.
 
 ---
 
-## Für die Praxismanagerin: Wie nutze ich die App?
+## 🚀 Direkter Zugriff (iOS, iPad, Android, Mac, Windows)
 
-Du brauchst **keine Installation und kein Programmier­wissen**. Es gibt drei
-Wege, die App zu nutzen — wähle den, der dir am besten passt.
+### Weg 1 — Sofort nutzbar (über einen CDN-Proxy, ~30 Sek. einzurichten: nichts)
 
-### Weg A: Als einzelne Datei auf dem Mac (offline, ohne Internet)
+Öffne auf deinem iPhone **einen der folgenden Links in Safari**:
 
-Das ist die einfachste Variante — so ähnlich wie eine `.exe` unter Windows.
+- **Live-App** (Branch `main`):
+  <https://raw.githack.com/felixhelmes-netizen/Cursor/main/release/dienstplan.html>
 
-1. Lade die Datei **`dienstplan.html`** herunter (liegt als Ergebnis des
-   Projekt-Builds im Ordner `dist-single/index.html`; siehe weiter unten
-   „Build"-Abschnitt, oder frag die KI nach der fertigen Datei).
-2. Speichere sie irgendwo, wo du sie wiederfindest (z. B. Schreibtisch
-   oder Ordner „Dokumente/Dienstplan").
-3. **Doppelklick** auf die Datei → sie öffnet sich im Browser.
-4. Fertig. Deine Pläne werden automatisch im Browser gespeichert und bleiben
-   auch dann erhalten, wenn du die Datei schließt und später wieder öffnest.
-5. Wenn du die App lieber als App im Dock hast: Safari → Datei → zu Dock
-   hinzufügen (macOS Sonoma oder neuer). Chrome → Menü → Speichern und
-   senden → Verknüpfung erstellen.
+- **Aktuelle Preview** (dieser PR-Branch):
+  <https://raw.githack.com/felixhelmes-netizen/Cursor/cursor/standalone-app-ca37/release/dienstplan.html>
 
-**Wichtig:** Die Datei merkt sich deine Daten im **gerade geöffneten
-Browser**. Wenn du die Datei in Safari öffnest, bleibt dein Plan in
-Safari. Öffnest du sie später in Chrome, siehst du dort einen leeren Plan.
-Am besten immer mit dem gleichen Browser arbeiten. Ein Backup-Export als
-CSV findet sich oben rechts in der App.
+Funktioniert sofort, ohne dass du etwas konfigurieren musst.
+`raw.githack.com` ist ein CDN, der die Datei direkt aus dem Repo ausliefert.
 
-### Weg B: Im Browser über eine Internet-Adresse
+### Weg 2 — Eigene dauerhafte URL über GitHub Pages (empfohlen für Dauerbetrieb)
 
-Wenn die Datei auf einen Webspace, eine Dropbox-Freigabe oder einen
-internen Server gelegt wird, kannst du sie einfach per Link aufrufen.
-Dasselbe Verhalten: Daten werden lokal im Browser gespeichert, nichts
-verlässt dein Gerät.
+Damit bekommst du eine „richtige" Adresse wie
+`https://felixhelmes-netizen.github.io/Cursor/`, die auch dann noch
+funktioniert, wenn `raw.githack.com` mal langsam ist.
 
-### Weg C: Als App auf dem Mac oder Windows-Rechner
+**Einmalige Einrichtung** (nur beim ersten Mal nötig):
 
-Wenn du wirklich ein eigenes App-Icon möchtest (z. B. `.app` auf Mac oder
-`.exe` auf Windows), kann die App in einem zweiten Schritt mit einem
-Werkzeug namens **Tauri** oder **Electron** verpackt werden. Das ist
-aufwändiger und braucht einen Rechner für jede Platform zum Bauen.
-Für den Alltag reicht aber Weg A völlig aus — der Browser ist bereits die
-„App".
+1. Im Repo auf GitHub: **Settings → Pages**
+2. Unter „Build and deployment" → „Source" → **GitHub Actions** wählen
+3. Fertig. Bei jedem Push auf `main` wird die App automatisch neu gebaut
+   und unter `https://felixhelmes-netizen.github.io/Cursor/` veröffentlicht.
+4. Die Single-File-Version zum Download bleibt verfügbar unter
+   `https://felixhelmes-netizen.github.io/Cursor/download/dienstplan.html`.
+
+Siehe `.github/workflows/deploy-pages.yml` für Details.
 
 ---
 
-## Datenschutz und Sicherheit
+## 📱 Auf dem iPhone wie eine App benutzen
 
-- **Alle Daten bleiben auf deinem Rechner.** Die App ruft keinen Server.
+Damit die Web-App wie eine richtige App auf dem Home-Bildschirm landet
+(eigenes Icon, kein Browser-Chrom, Vollbild):
+
+1. Öffne einen der Links oben **in Safari** (wichtig — nicht in Chrome
+   oder einer anderen App; Safari ist Voraussetzung für das
+   „Home-Bildschirm"-Feature unter iOS).
+2. Warte, bis die App geladen ist.
+3. Tippe unten auf den **Teilen-Knopf** (Quadrat mit Pfeil nach oben).
+4. Scrolle nach unten und wähle **„Zum Home-Bildschirm"**.
+5. Name anpassen (z. B. „Dienstplan") → oben rechts auf **„Hinzufügen"**.
+
+Ab sofort hast du ein eigenes App-Icon. Ein Tipp darauf öffnet den
+Dienstplan **im Vollbild** (ohne Safari-Leisten). Deine Daten werden auf
+dem iPhone gespeichert und bleiben erhalten, solange du die App nicht
+aus dem Home-Bildschirm entfernst.
+
+**Hinweis:** iOS isoliert die Daten pro URL. Wenn du die App einmal über
+`raw.githack.com` hinzufügst und später über `github.io`, sind das aus
+Sicht des iPhones zwei verschiedene Apps mit getrennten Daten. Nimm
+eine Adresse und bleibe dabei.
+
+---
+
+## 💻 Weitere Nutzungs-Wege
+
+### Als einzelne Datei auf dem Mac (offline)
+
+Im Ordner [`release/dienstplan.html`](./release/dienstplan.html) liegt
+eine ca. **250 KB große HTML-Datei**, die du herunterladen und
+doppelklicken kannst. Sie läuft vollständig offline und braucht keine
+Installation. Siehe [release/README.md](./release/README.md) für Details.
+
+### Als echte macOS-/Windows-App (`.app` / `.exe`)
+
+Aufwändiger, in einem separaten Folge-PR via Tauri oder Electron möglich.
+Für den Praxis-Alltag reicht die Browser-Nutzung normalerweise aus.
+
+---
+
+## 🔒 Datenschutz und Sicherheit
+
+- **Alle Daten bleiben auf deinem Gerät.** Die App ruft keinen Server an.
 - **Kein Benutzerkonto, kein Login.** Die App erkennt dich nicht — sie
-  spei­chert einfach im Browser.
-- **Keine Cloud.** Wenn du die App auf einem anderen Rechner öffnest,
-  siehst du dort einen leeren Plan. Übertragung von Plänen zwischen
-  Geräten geht aktuell nur über den CSV-Export (oben rechts).
-- **Krankheits­status** (besondere Kategorie nach Art. 9 DSGVO) wird nur
-  als Status `krank` gespeichert, ohne Grund. Für Exporte werden nur
-  Kürzel verwendet.
+  speichert einfach im Browser (bzw. im Home-Bildschirm-Container auf iOS).
+- **Keine Cloud.** Pläne zwischen Geräten übertragen geht aktuell nur
+  über den CSV-Export (oben rechts in der App).
+- **Krankheits-Status** (besondere Kategorie nach Art. 9 DSGVO) wird nur
+  als Status `krank` gespeichert, ohne Grund.
 
 ---
 
-## Für die KI / Entwickler:innen: Projekt­aufbau
+## 🛠  Für die KI / Entwickler:innen: Projektaufbau
 
 ### Voraussetzungen
 
 - Node.js 18 oder neuer
-- npm (kommt mit Node)
+- npm
 
 ### Entwicklungs­modus starten
 
@@ -83,69 +111,61 @@ npm run dev
 
 ### Builds
 
-- **Normaler Web-Build** (für Webserver, mehrere Dateien):
+- **Normaler Web-Build** (für Webserver, für GitHub Pages):
 
   ```bash
   npm run build
   ```
 
-  Ausgabe: `dist/index.html` + `dist/assets/...`
+  Ausgabe: `dist/index.html` + `dist/assets/...` + `dist/manifest.webmanifest` + Icons.
+  Alle Pfade relativ (`./`), funktioniert unter beliebigem Unterpfad.
 
-- **Single-File-Build** (eine Datei, doppelklickbar):
+- **Single-File-Build** (eine Datei, doppelklickbar, offline):
 
   ```bash
   npm run build:single
   ```
 
   Ausgabe: `dist-single/index.html` (ca. 250 KB, komplett eigenständig).
-  Diese Datei ist das, was an die Nutzerin weitergegeben werden soll.
-  Umbenennen auf `dienstplan.html` empfohlen.
 
 ### Projekt­struktur
 
 ```
 schichtplan/
-├── index.html              # Einstiegspunkt (Vite)
-├── package.json            # Dependencies + Scripts
-├── vite.config.js          # Build-Konfiguration (Standard + Single-File)
-├── tailwind.config.js      # Tailwind-Konfiguration
+├── index.html              # Einstiegspunkt (iOS-Meta-Tags, Manifest)
+├── package.json
+├── vite.config.js          # base: './' für Sub-Path-Hosting
+├── tailwind.config.js
 ├── postcss.config.js
-└── src/
-    ├── main.jsx            # React-Einstieg, mountet <Schichtplan />
-    ├── index.css           # Tailwind-Direktiven
-    ├── storage-shim.js     # window.storage → localStorage-Fallback
-    └── Schichtplan.jsx     # Die eigentliche Anwendung (~2.500 Zeilen)
+├── public/
+│   ├── manifest.webmanifest  # PWA-Manifest
+│   ├── icon-192.svg
+│   └── icon-512.svg
+├── src/
+│   ├── main.jsx            # mountet <Schichtplan />
+│   ├── index.css           # Tailwind
+│   ├── storage-shim.js     # window.storage → localStorage-Fallback
+│   └── Schichtplan.jsx     # Die App (~2.500 Zeilen)
+├── release/
+│   ├── dienstplan.html     # Fertig gebaute App (in Git eingecheckt)
+│   └── README.md
+└── .github/workflows/
+    └── deploy-pages.yml    # Auto-Deploy auf GitHub Pages
 ```
 
-### Wichtige Architektur­entscheidungen
+### Architektur-Notizen
 
-- **Ein-Datei-App-Logik:** `src/Schichtplan.jsx` ist identisch zur Version,
-  die als Claude-Artifact läuft — IDs, Storage-Keys, Konstanten sind
-  unverändert. Dadurch bleibt der Code zwischen Artifact-Umgebung und
-  Standalone-App portierbar.
-- **`window.storage`-Shim:** Die Artifact-Umgebung auf claude.ai liefert
-  eine asynchrone Key-Value-API unter `window.storage`. Außerhalb (also im
-  Browser lokal) ist die nicht vorhanden. `src/storage-shim.js` installiert
-  einen Fallback auf `localStorage` — **nur wenn `window.storage` noch nicht
-  existiert**. So funktioniert derselbe Code in beiden Umgebungen ohne
-  Änderung.
-- **Storage-Keys** bleiben unverändert: `schichtplan:kw21:v11` (Plan),
-  `schichtplan:verlauf` (Audit-Log). Gespeicherte Pläne aus dem Artifact
-  sind mit der Standalone-Version kompatibel (sofern die Daten per Export
-  übertragen werden).
-- **Single-File-Build** via `vite-plugin-singlefile`: bündelt JS + CSS
-  inline in eine HTML. Nur Google-Fonts werden von extern geladen; offline
-  fällt der Browser auf System-Fonts zurück.
-
-### Nächste geplante Features
-
-Siehe Kap. 12 des Handover-Dokuments und die offenen PRs:
-
-- Freitag/Samstag-Integration (Ruhezeit Fr → Mo)
-- Fairness-Counter im Vertretungs-Assistent
-- ICS-/PDF-Export
-- Sono/EKG als eigene Ressourcen
-- Standalone `.app`/`.exe` via Tauri
+- **Artifact-Kompatibilität:** `src/Schichtplan.jsx` ist identisch zur
+  Version, die als Claude-Artifact läuft. IDs, Storage-Keys, Konstanten
+  sind unverändert.
+- **`window.storage`-Shim:** In der Artifact-Umgebung existiert
+  `window.storage`; der Shim installiert einen `localStorage`-Fallback
+  **nur dann**, wenn `window.storage` fehlt (also im normalen Browser).
+- **Storage-Keys:** `schichtplan:kw21:v11` (Plan), `schichtplan:verlauf`
+  (Audit-Log). Bleiben über Versionen stabil — gespeicherte Pläne
+  bleiben kompatibel.
+- **Sub-Path-fähig** durch `base: './'` in der Vite-Config. Die App läuft
+  unter `/`, `/Cursor/`, `/irgendwo/sonst/` gleichermaßen.
 
 ---
 

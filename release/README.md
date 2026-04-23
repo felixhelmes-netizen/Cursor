@@ -2,11 +2,24 @@
 
 **Datei: `dienstplan.html`** (ca. 250 KB)
 
-## So nutzt du sie
+## Direkt im Browser öffnen (auch iPhone / iPad)
+
+Du kannst die Datei direkt aufrufen, ohne sie herunterzuladen, über
+einen CDN-Proxy:
+
+<https://raw.githack.com/felixhelmes-netizen/Cursor/main/release/dienstplan.html>
+
+Oder — falls GitHub Pages im Repo aktiviert ist — über:
+
+<https://felixhelmes-netizen.github.io/Cursor/download/dienstplan.html>
+
+Für eine dauerhafte App auf dem iPhone siehe die **iOS-Anleitung** im
+[Haupt-README](../README.md#-auf-dem-iphone-wie-eine-app-benutzen).
+
+## Auf den Mac herunterladen
 
 1. Klicke in der GitHub-Ansicht oben auf die Datei `dienstplan.html`.
-2. Klicke dann rechts auf den Download-Knopf (Pfeil nach unten) bzw.
-   rechts­klick → „Ziel speichern unter".
+2. Klicke rechts auf **Download raw file** (Pfeil nach unten).
 3. Speichere die Datei z. B. auf dem Schreibtisch.
 4. **Doppelklick** auf die Datei → sie öffnet sich im Browser. Fertig.
 
@@ -25,8 +38,6 @@ Wenn du die App als „richtige" App im Dock haben möchtest:
 
 - **Safari** (macOS Sonoma oder neuer): Datei → „Zu Dock hinzufügen"
 - **Chrome**: Menü (⋮) → „Speichern und senden" → „Verknüpfung erstellen"
-
-Dann erscheint ein App-Icon im Dock, das die Datei direkt öffnet.
 
 ## Neue Version
 
