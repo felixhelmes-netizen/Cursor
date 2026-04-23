@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { AlertCircle, CheckCircle2, Calendar, Users, Download, Edit3, X, Plus, Trash2, Home, Grid3x3, Wand2, Lightbulb, Clock, Info } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Calendar, Users, Download, Edit3, X, Plus, Trash2, Home, Grid3x3, Wand2, Lightbulb, Clock, Info, ChevronLeft, ChevronRight, CalendarDays, Umbrella } from 'lucide-react';
 
 // ============================================================
 // STAMMDATEN
@@ -43,13 +43,158 @@ const ARZT_FARBEN = {
 };
 
 const WOCHENTAGE = [
-  { id: 'mo', label: 'Montag',     datum: '' },
-  { id: 'di', label: 'Dienstag',   datum: '' },
-  { id: 'mi', label: 'Mittwoch',   datum: '' },
-  { id: 'do', label: 'Donnerstag', datum: '' },
+  { id: 'mo', label: 'Montag',     offset: 0 },
+  { id: 'di', label: 'Dienstag',   offset: 1 },
+  { id: 'mi', label: 'Mittwoch',   offset: 2 },
+  { id: 'do', label: 'Donnerstag', offset: 3 },
 ];
 
 const KEIN_ZIMMER_LABELS = ['HBR', 'HBA', 'VSS'];
+
+// ============================================================
+// KALENDER / ISO-WOCHE / FEIERTAGE BADEN-WÜRTTEMBERG
+// ============================================================
+
+// Zweistellig formatieren
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// YYYY-MM-DD aus einem Date-Objekt (lokal, nicht UTC — wir arbeiten mit Kalender­tagen)
+const toISODate = (d) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+
+// Robustes Parsen von YYYY-MM-DD zu Date (lokal, Mitternacht)
+function parseISODate(s) {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+// ISO-Wochennummer und -Jahr zu einem Date (ISO 8601: Woche 1 enthält den 4. Januar,
+// Woche beginnt am Montag).
+function isoWochenInfo(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = date.getUTCDay() || 7;               // 1 (Mo) .. 7 (So)
+  date.setUTCDate(date.getUTCDate() + 4 - day);    // verschiebe auf den Donnerstag der Woche
+  const jahr = date.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(jahr, 0, 1));
+  const woche = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+  return { jahr, woche };
+}
+
+// Formatierter Schlüssel wie "2026-W18"
+const wochenSchluessel = (jahr, woche) => `${jahr}-W${pad2(woche)}`;
+
+// Montag einer ISO-Woche als Date
+function montagDerWoche(jahr, woche) {
+  // 4. Januar liegt immer in ISO-Woche 1
+  const viertJan = new Date(jahr, 0, 4);
+  const tagOffset = ((viertJan.getDay() + 6) % 7); // Mo=0, So=6
+  const montagDerErstenWoche = new Date(viertJan);
+  montagDerErstenWoche.setDate(viertJan.getDate() - tagOffset);
+  const res = new Date(montagDerErstenWoche);
+  res.setDate(montagDerErstenWoche.getDate() + (woche - 1) * 7);
+  return res;
+}
+
+// Wie viele ISO-Wochen hat ein Jahr (52 oder 53)
+function wochenInJahr(jahr) {
+  // Ein Jahr hat 53 ISO-Wochen, wenn der 1.1. oder 31.12. ein Donnerstag ist (bzw. Schaltjahre)
+  const p = new Date(jahr, 0, 1).getDay();
+  const isSchaltjahr = (jahr % 4 === 0 && jahr % 100 !== 0) || (jahr % 400 === 0);
+  if (p === 4 || (isSchaltjahr && p === 3)) return 53;
+  return 52;
+}
+
+// Nächste / vorherige ISO-Woche
+function wocheNavigieren(jahr, woche, delta) {
+  let j = jahr, w = woche + delta;
+  while (w < 1) { j--; w += wochenInJahr(j); }
+  while (w > wochenInJahr(j)) { w -= wochenInJahr(j); j++; }
+  return { jahr: j, woche: w };
+}
+
+// Spencers Oster-Algorithmus (gregorianisch) — liefert Ostersonntag als Date
+function osterDatum(jahr) {
+  const a = jahr % 19;
+  const b = Math.floor(jahr / 100);
+  const c = jahr % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19*a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2*e + 2*i - h - k) % 7;
+  const m = Math.floor((a + 11*h + 22*l) / 451);
+  const monat = Math.floor((h + l - 7*m + 114) / 31);        // 3=März, 4=April
+  const tag = ((h + l - 7*m + 114) % 31) + 1;
+  return new Date(jahr, monat - 1, tag);
+}
+
+// Datum um n Tage verschieben
+function addTage(d, n) {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+// Alle gesetzlichen Feiertage Baden-Württemberg für ein Jahr als Map {YYYY-MM-DD: 'Feiertag-Name'}
+function feiertageBW(jahr) {
+  const f = {};
+  const set = (d, name) => { f[toISODate(d)] = name; };
+  const ostern = osterDatum(jahr);
+
+  set(new Date(jahr, 0, 1),  'Neujahr');
+  set(new Date(jahr, 0, 6),  'Heilige Drei Könige');        // BW spezifisch
+  set(addTage(ostern, -2),   'Karfreitag');
+  set(ostern,                'Ostersonntag');
+  set(addTage(ostern, 1),    'Ostermontag');
+  set(new Date(jahr, 4, 1),  'Tag der Arbeit');
+  set(addTage(ostern, 39),   'Christi Himmelfahrt');
+  set(addTage(ostern, 49),   'Pfingstsonntag');
+  set(addTage(ostern, 50),   'Pfingstmontag');
+  set(addTage(ostern, 60),   'Fronleichnam');                // BW spezifisch
+  set(new Date(jahr, 9, 3),  'Tag der Deutschen Einheit');
+  set(new Date(jahr, 10, 1), 'Allerheiligen');               // BW spezifisch
+  set(new Date(jahr, 11, 25),'1. Weihnachtstag');
+  set(new Date(jahr, 11, 26),'2. Weihnachtstag');
+  return f;
+}
+
+// Daten aller Werktage (Mo–Do) einer gegebenen Woche inklusive Feiertag-Info
+function wochenTageMitDatum(jahr, woche) {
+  const mo = montagDerWoche(jahr, woche);
+  const feiertage = feiertageBW(mo.getFullYear());
+  // Feiertage des nachfolgenden Jahres kommen in Grenzfällen dazu (z. B. KW 52/53)
+  if (mo.getFullYear() !== jahr) Object.assign(feiertage, feiertageBW(jahr));
+  const nachJahr = addTage(mo, 3).getFullYear();
+  if (nachJahr !== mo.getFullYear()) Object.assign(feiertage, feiertageBW(nachJahr));
+
+  return WOCHENTAGE.map(t => {
+    const d = addTage(mo, t.offset);
+    const iso = toISODate(d);
+    const kurzDatum = `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.`;
+    const vollDatum = `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${d.getFullYear()}`;
+    return {
+      ...t,
+      datum: kurzDatum,
+      vollDatum,
+      iso,
+      feiertag: feiertage[iso] || null,
+    };
+  });
+}
+
+// Aktive Urlaubs-/Krankheits-Einträge für einen konkreten Tag
+function urlaubeAnTag(urlaube, arztId, isoDatum) {
+  if (!isoDatum) return null;
+  for (const u of (urlaube || [])) {
+    if (u.arztId !== arztId) continue;
+    if (isoDatum >= u.vonISO && isoDatum <= u.bisISO) return u;
+  }
+  return null;
+}
 
 const CHEF_STANDARD = {
   frohmut:   { mo: [{s:'07:00',e:'12:30'}], di: [{s:'15:00',e:'21:00'}], mi: [{s:'13:00',e:'18:00'}], do: [{s:'07:00',e:'09:00'}] },
@@ -1123,8 +1268,9 @@ function initialPlan() {
 
 function ZelleInhalt({ eintrag }) {
   if (!eintrag || eintrag.status === 'frei') return <span className="text-stone-400 italic text-sm">frei</span>;
-  if (eintrag.status === 'urlaub') return <span className="text-orange-600 font-medium text-sm">Urlaub</span>;
-  if (eintrag.status === 'krank')  return <span className="text-red-700 font-medium text-sm">krank</span>;
+  if (eintrag.status === 'urlaub')   return <span className="text-orange-600 font-medium text-sm">Urlaub</span>;
+  if (eintrag.status === 'krank')    return <span className="text-red-700 font-medium text-sm">krank</span>;
+  if (eintrag.status === 'feiertag') return <span className="text-stone-400 italic text-sm">{eintrag.feiertag || 'Feiertag'}</span>;
 
   const sorted = [...(eintrag.blocks || [])].sort((a,b) => zeitZuMin(a.s) - zeitZuMin(b.s));
   const zeilen = [];
@@ -1726,11 +1872,320 @@ function ZimmerGantt({ plan, tagId, onAuto, onEdit, onZuweisen }) {
 }
 
 // ============================================================
+// URLAUBS-TAB
+// ============================================================
+
+function UrlaubsTab({ urlaube, setUrlaube, logEintrag, onJumpToWeek }) {
+  const heute = toISODate(new Date());
+  const [formArztId, setFormArztId] = useState(AERZTE[0]?.id || '');
+  const [formStatus, setFormStatus] = useState('urlaub');
+  const [formVon, setFormVon] = useState(heute);
+  const [formBis, setFormBis] = useState(heute);
+  const [formKommentar, setFormKommentar] = useState('');
+
+  const hinzufuegen = () => {
+    if (!formArztId || !formVon || !formBis) return;
+    if (formVon > formBis) { alert('Der Von-Tag liegt nach dem Bis-Tag.'); return; }
+    const arzt = AERZTE.find(a => a.id === formArztId);
+    const id = `u-${formArztId}-${formVon}-${Date.now()}`;
+    setUrlaube(prev => [...prev, {
+      id, arztId: formArztId, status: formStatus,
+      vonISO: formVon, bisISO: formBis,
+      kommentar: formKommentar || undefined,
+    }]);
+    const [vJ, vM, vD] = formVon.split('-');
+    const [bJ, bM, bD] = formBis.split('-');
+    logEintrag(`${arzt.kurz}: ${formStatus === 'urlaub' ? 'Urlaub' : 'Krank'} ${vD}.${vM}.${vJ} – ${bD}.${bM}.${bJ}`);
+    setFormKommentar('');
+  };
+
+  const loeschen = (id) => {
+    const u = urlaube.find(x => x.id === id);
+    if (!u) return;
+    if (!confirm('Eintrag löschen?')) return;
+    setUrlaube(prev => prev.filter(x => x.id !== id));
+    const arzt = AERZTE.find(a => a.id === u.arztId);
+    logEintrag(`${arzt?.kurz || u.arztId}: ${u.status === 'urlaub' ? 'Urlaub' : 'Krank'} ${u.vonISO} – ${u.bisISO} entfernt`);
+  };
+
+  // Sortiere nach von-Datum, zukünftige zuerst
+  const jetztISO = toISODate(new Date());
+  const sortiert = [...urlaube].sort((a, b) => a.vonISO.localeCompare(b.vonISO));
+  const zukunft = sortiert.filter(u => u.bisISO >= jetztISO);
+  const vergangenheit = sortiert.filter(u => u.bisISO < jetztISO).reverse();
+
+  // Gruppiere nach Arzt für die Jahresübersicht unten
+  const proArzt = {};
+  for (const u of urlaube) (proArzt[u.arztId] ??= []).push(u);
+  for (const arr of Object.values(proArzt)) arr.sort((a, b) => a.vonISO.localeCompare(b.vonISO));
+
+  const renderListe = (liste, titel, leer) => (
+    <div className="bg-stone-50 border border-stone-200 rounded-lg overflow-hidden">
+      <div className="px-5 py-3 border-b border-stone-200 bg-stone-100/60">
+        <h3 className="text-xs font-semibold tracking-widest text-stone-600 uppercase">{titel}</h3>
+      </div>
+      {liste.length === 0 ? (
+        <div className="px-5 py-6 text-center text-sm text-stone-500 italic">{leer}</div>
+      ) : (
+        <ul className="divide-y divide-stone-100">
+          {liste.map(u => {
+            const arzt = AERZTE.find(a => a.id === u.arztId);
+            const farbe = ARZT_FARBEN[u.arztId];
+            const von = parseISODate(u.vonISO);
+            const bis = parseISODate(u.bisISO);
+            const tage = Math.round((bis - von) / 86400000) + 1;
+            const vonInfo = isoWochenInfo(von);
+            const bisInfo = isoWochenInfo(bis);
+            const mehrereKW = vonInfo.jahr !== bisInfo.jahr || vonInfo.woche !== bisInfo.woche;
+            const fmt = (d) => `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${d.getFullYear()}`;
+            return (
+              <li key={u.id} className="px-5 py-3 flex items-start gap-3 hover:bg-stone-50/80">
+                <span className={`inline-block w-2 h-2 rounded-sm mt-1.5 ${farbe?.dot}`}/>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-stone-900 text-sm">{arzt?.name || u.arztId}</span>
+                    <span className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                      u.status === 'urlaub' ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'
+                    }`}>
+                      {u.status === 'urlaub' ? 'Urlaub' : 'Krank'}
+                    </span>
+                    <span className="text-xs text-stone-500">
+                      {tage} {tage === 1 ? 'Tag' : 'Tage'}
+                    </span>
+                  </div>
+                  <div className="text-sm text-stone-700 tabular-nums mt-0.5">
+                    {fmt(von)} – {fmt(bis)}
+                    {' · '}
+                    <button
+                      onClick={() => onJumpToWeek(vonInfo.jahr, vonInfo.woche)}
+                      className="text-brand-700 hover:text-brand-800 hover:underline">
+                      KW {vonInfo.woche}/{vonInfo.jahr}
+                    </button>
+                    {mehrereKW && (
+                      <>
+                        {' – '}
+                        <button
+                          onClick={() => onJumpToWeek(bisInfo.jahr, bisInfo.woche)}
+                          className="text-brand-700 hover:text-brand-800 hover:underline">
+                          KW {bisInfo.woche}/{bisInfo.jahr}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {u.kommentar && <div className="text-xs text-stone-500 mt-0.5 italic">{u.kommentar}</div>}
+                </div>
+                <button onClick={() => loeschen(u.id)} className="p-1 text-stone-400 hover:text-red-600" title="Eintrag löschen">
+                  <Trash2 size={14}/>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Neueintrag */}
+      <div className="bg-stone-50 border border-stone-200 rounded-lg overflow-hidden">
+        <div className="px-5 py-3 border-b border-stone-200 flex items-center gap-2">
+          <Umbrella size={16} className="text-brand-700"/>
+          <h2 className="font-display text-lg font-semibold text-stone-900">Urlaub / Krankheit eintragen</h2>
+        </div>
+        <div className="p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+          <div>
+            <label className="block text-[10px] font-semibold tracking-widest text-stone-500 uppercase mb-1">Person</label>
+            <select value={formArztId} onChange={e => setFormArztId(e.target.value)}
+              className="w-full px-3 py-2 border border-stone-300 rounded bg-white text-sm">
+              {AERZTE.map(a => <option key={a.id} value={a.id}>{a.name} ({a.kurz})</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-semibold tracking-widest text-stone-500 uppercase mb-1">Art</label>
+            <div className="grid grid-cols-2 gap-1 bg-stone-100 rounded p-1">
+              {['urlaub', 'krank'].map(s => (
+                <button key={s} onClick={() => setFormStatus(s)}
+                  className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                    formStatus === s ? (s === 'urlaub' ? 'bg-orange-500 text-white' : 'bg-red-500 text-white') : 'text-stone-600 hover:bg-stone-200'
+                  }`}>
+                  {s === 'urlaub' ? 'Urlaub' : 'Krank'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] font-semibold tracking-widest text-stone-500 uppercase mb-1">Von</label>
+            <input type="date" value={formVon} onChange={e => setFormVon(e.target.value)}
+              className="w-full px-3 py-2 border border-stone-300 rounded bg-white text-sm tabular-nums"/>
+          </div>
+          <div>
+            <label className="block text-[10px] font-semibold tracking-widest text-stone-500 uppercase mb-1">Bis (einschl.)</label>
+            <input type="date" value={formBis} onChange={e => setFormBis(e.target.value)}
+              className="w-full px-3 py-2 border border-stone-300 rounded bg-white text-sm tabular-nums"/>
+          </div>
+          <div>
+            <button onClick={hinzufuegen}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-brand-500 text-stone-900 rounded text-sm font-semibold hover:bg-brand-600 shadow-sm">
+              <Plus size={15}/> Hinzufügen
+            </button>
+          </div>
+          <div className="md:col-span-5">
+            <label className="block text-[10px] font-semibold tracking-widest text-stone-500 uppercase mb-1">Kommentar (optional, bleibt intern)</label>
+            <input type="text" value={formKommentar} onChange={e => setFormKommentar(e.target.value)}
+              placeholder={'z. B. „Familienurlaub Italien"'} maxLength={120}
+              className="w-full px-3 py-2 border border-stone-300 rounded bg-white text-sm"/>
+          </div>
+        </div>
+        <div className="px-5 pb-4 text-xs text-stone-500 leading-relaxed">
+          Urlaubseinträge gelten für ganze Tage und überblenden den Wochenplan automatisch in allen betroffenen Kalenderwochen.
+          Feiertage (Baden-Württemberg) sind bereits eingeplant — du musst sie hier nicht extra eintragen.
+        </div>
+      </div>
+
+      {renderListe(zukunft, 'Aktuell & bevorstehend', 'Keine offenen Urlaube oder Krankheitstage.')}
+      {vergangenheit.length > 0 && renderListe(vergangenheit, `Vergangen · ${vergangenheit.length}`, '')}
+    </div>
+  );
+}
+
+// ============================================================
+// JAHRESÜBERSICHT (KW-Raster mit Urlaubsmarkern)
+// ============================================================
+
+function JahresUebersicht({ urlaube, aktuellesJahr, onJumpToWeek }) {
+  const [jahr, setJahr] = useState(aktuellesJahr);
+  const anzWochen = wochenInJahr(jahr);
+  const feier = feiertageBW(jahr);
+
+  // Für jede KW und jeden Arzt zählen, wie viele Urlaubs-/Kranktage fallen
+  const wochenZellen = {};
+  for (let w = 1; w <= anzWochen; w++) {
+    const montag = montagDerWoche(jahr, w);
+    wochenZellen[w] = {};
+    for (const arzt of AERZTE) wochenZellen[w][arzt.id] = { urlaub: 0, krank: 0 };
+    for (let offset = 0; offset < 7; offset++) {
+      const d = addTage(montag, offset);
+      const iso = toISODate(d);
+      for (const u of urlaube) {
+        if (iso >= u.vonISO && iso <= u.bisISO) {
+          const zelle = wochenZellen[w][u.arztId];
+          if (zelle) zelle[u.status] = (zelle[u.status] || 0) + 1;
+        }
+      }
+    }
+  }
+
+  // Feiertage pro Woche (Mo-Do zählen, weil das die Praxistage sind)
+  const feiertageProWoche = {};
+  for (let w = 1; w <= anzWochen; w++) {
+    const montag = montagDerWoche(jahr, w);
+    const fe = [];
+    for (let offset = 0; offset < 4; offset++) {
+      const d = addTage(montag, offset);
+      const name = feier[toISODate(d)];
+      if (name) fe.push({ name, wochentag: WOCHENTAGE[offset].label });
+    }
+    feiertageProWoche[w] = fe;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h2 className="font-display text-xl font-semibold text-stone-900">Jahresübersicht</h2>
+        <div className="flex items-center gap-1 bg-white border border-stone-200 rounded-lg p-1">
+          <button onClick={() => setJahr(j => j - 1)} className="p-1 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded"><ChevronLeft size={16}/></button>
+          <span className="font-display font-semibold text-stone-900 tabular-nums px-3">{jahr}</span>
+          <button onClick={() => setJahr(j => j + 1)} className="p-1 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded"><ChevronRight size={16}/></button>
+        </div>
+        <span className="text-xs text-stone-500">{anzWochen} Kalenderwochen · Feiertage nach Baden-Württemberg</span>
+      </div>
+
+      <div className="bg-stone-50 border border-stone-200 rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="bg-stone-100">
+                <th className="sticky left-0 bg-stone-100 text-left px-3 py-2 border-r border-stone-200 min-w-[160px]">Arzt</th>
+                {Array.from({ length: anzWochen }, (_, i) => i + 1).map(w => {
+                  const hat = feiertageProWoche[w].length > 0;
+                  return (
+                    <th key={w} className={`text-center px-1 py-2 border-r border-stone-200 font-medium tabular-nums min-w-[26px] ${hat ? 'bg-stone-200' : ''}`}>
+                      <button onClick={() => onJumpToWeek(jahr, w)} className="hover:text-brand-700" title={hat ? feiertageProWoche[w].map(x => `${x.wochentag}: ${x.name}`).join('\n') : `KW ${w}`}>
+                        {w}{hat && <span className="ml-0.5 text-stone-500">🏛</span>}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {AERZTE.map(arzt => {
+                const farbe = ARZT_FARBEN[arzt.id];
+                return (
+                  <tr key={arzt.id} className="border-t border-stone-200">
+                    <td className="sticky left-0 bg-stone-50 px-3 py-1.5 border-r border-stone-200">
+                      <div className="flex items-center gap-2">
+                        <span className={`inline-block w-2 h-2 rounded-sm ${farbe?.dot}`}/>
+                        <span className="font-medium text-stone-900 truncate">{arzt.kurz}</span>
+                        <span className="text-stone-400 text-[10px]">{arzt.prozent}%</span>
+                      </div>
+                    </td>
+                    {Array.from({ length: anzWochen }, (_, i) => i + 1).map(w => {
+                      const z = wochenZellen[w][arzt.id];
+                      const u = z.urlaub, k = z.krank;
+                      let cls = '';
+                      let inhalt = '';
+                      if (u > 0 && k > 0) { cls = 'bg-red-200'; inhalt = `${u+k}`; }
+                      else if (k > 0)     { cls = 'bg-red-100'; inhalt = `${k}`; }
+                      else if (u >= 4)    { cls = 'bg-orange-300'; inhalt = `${u}`; }
+                      else if (u > 0)     { cls = 'bg-orange-200'; inhalt = `${u}`; }
+                      return (
+                        <td key={w} className={`text-center px-1 py-1.5 border-r border-stone-100 tabular-nums ${cls}`}
+                          title={(u||k) ? `${u} Urlaubstag(e), ${k} Kranktag(e)` : ''}>
+                          {inhalt}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="text-xs text-stone-500 flex items-center gap-4 flex-wrap">
+        <span className="font-semibold text-stone-700">Legende:</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 bg-orange-200"/> Urlaub 1–3 Tage</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 bg-orange-300"/> Urlaub ≥ 4 Tage</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 bg-red-100"/> Krank</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 bg-red-200"/> Urlaub + krank</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 bg-stone-200"/> Feiertag in KW</span>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // HAUPT
 // ============================================================
 
 export default function Schichtplan() {
-  const [plan, setPlan] = useState(initialPlan);
+  // === Aktive Kalenderwoche ===
+  const [aktuelleWoche, setAktuelleWoche] = useState(() => isoWochenInfo(new Date()));
+  const wochenKey = wochenSchluessel(aktuelleWoche.jahr, aktuelleWoche.woche);
+  const tageInfo = useMemo(
+    () => wochenTageMitDatum(aktuelleWoche.jahr, aktuelleWoche.woche),
+    [aktuelleWoche.jahr, aktuelleWoche.woche]
+  );
+
+  // === Mehrwochen-Store ===
+  // plaene[wochenKey] = { [arztId]: { mo: {…}, di: {…}, … } } — reiner Plan,
+  // OHNE Urlaub/Krank. Urlaub kommt aus der separaten urlaube-Liste dazu.
+  const [plaene, setPlaene] = useState({});
+  // urlaube: [{ id, arztId, vonISO, bisISO, status: 'urlaub'|'krank', kommentar? }]
+  const [urlaube, setUrlaube] = useState([]);
   const [editing, setEditing] = useState(null);
   const [tab, setTab] = useState('woche');
   const [zimmerTag, setZimmerTag] = useState('mo');
@@ -1741,14 +2196,47 @@ export default function Schichtplan() {
   // Pro Lücke: wie viele Stufen wurden schon freigegeben? (Session-State)
   const [stufenAuf, setStufenAuf] = useState({}); // { lueckeKey: maxStufe }
 
-  // Änderungen werden hier protokolliert
+  // === Ableitung: Plan für die aktuelle Woche ===
+  // (1) wenn wir die Woche noch nie angepackt haben, vorbelegen mit der Mai-Vorlage
+  // (2) mit Urlauben & Feiertagen überblenden → das ist der "plan" für UI & Validierung
+  const rohPlan = plaene[wochenKey] || initialPlan();
+
+  const plan = useMemo(() => {
+    const result = {};
+    for (const arzt of AERZTE) {
+      result[arzt.id] = {};
+      for (const tag of tageInfo) {
+        const basis = rohPlan[arzt.id]?.[tag.id] || { status: 'frei', blocks: [], flex: false };
+        // Feiertag schlägt zuerst zu
+        if (tag.feiertag) {
+          result[arzt.id][tag.id] = { status: 'feiertag', blocks: [], flex: false, feiertag: tag.feiertag };
+          continue;
+        }
+        // Dann Urlaub/Krankheit
+        const u = urlaubeAnTag(urlaube, arzt.id, tag.iso);
+        if (u) {
+          result[arzt.id][tag.id] = { status: u.status, blocks: [], flex: false, urlaubId: u.id };
+          continue;
+        }
+        result[arzt.id][tag.id] = basis;
+      }
+    }
+    return result;
+  }, [rohPlan, urlaube, tageInfo]);
+
+  const setPlan = (updater) => {
+    setPlaene(prev => {
+      const currentRaw = prev[wochenKey] || initialPlan();
+      const next = typeof updater === 'function' ? updater(currentRaw) : updater;
+      return { ...prev, [wochenKey]: next };
+    });
+  };
+
+  // Änderungen werden hier protokolliert (Persistenz erfolgt zentral über den
+  // v12-Effekt, nicht mehr pro logEintrag).
   const logEintrag = (text) => {
     const ts = new Date().toISOString();
-    setVerlauf(v => {
-      const neu = [{ ts, text }, ...v].slice(0, 200); // max 200 Einträge
-      if (window.storage) window.storage.set('schichtplan:verlauf', JSON.stringify(neu)).catch(() => {});
-      return neu;
-    });
+    setVerlauf(v => [{ ts, text, wochenKey }, ...v].slice(0, 200));
   };
 
   // Kurzbeschreibung einer Plan-Änderung für das Log
@@ -1771,26 +2259,41 @@ export default function Schichtplan() {
     return `${arzt.kurz} ${tag.label}: geringfügig geändert`;
   };
 
+  // Laden beim Start: neuer Mehrwochen-Key v12, mit Migration vom alten KW21-Key v11
   useEffect(() => {
     (async () => {
       try {
-        if (window.storage) {
-          const r = await window.storage.get('schichtplan:kw21:v11');
-          if (r?.value) setPlan(JSON.parse(r.value));
-        }
-        if (window.storage) {
-          const h = await window.storage.get('schichtplan:verlauf');
-          if (h?.value) setVerlauf(JSON.parse(h.value));
+        if (!window.storage) { setLoaded(true); return; }
+        const r = await window.storage.get('schichtplan:v12');
+        if (r?.value) {
+          const data = JSON.parse(r.value);
+          if (data.plaene)  setPlaene(data.plaene);
+          if (data.urlaube) setUrlaube(data.urlaube);
+          if (data.verlauf) setVerlauf(data.verlauf);
+        } else {
+          // Migration: alter Einzel-KW-Plan unter der aktuellen Woche einhängen
+          const alt = await window.storage.get('schichtplan:kw21:v11');
+          if (alt?.value) {
+            const altPlan = JSON.parse(alt.value);
+            const jetzt = isoWochenInfo(new Date());
+            setPlaene({ [wochenSchluessel(jetzt.jahr, jetzt.woche)]: altPlan });
+          }
+          const hv = await window.storage.get('schichtplan:verlauf');
+          if (hv?.value) setVerlauf(JSON.parse(hv.value));
         }
       } catch (e) {}
       setLoaded(true);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Speichern bei jeder Änderung an Plänen, Urlauben oder Verlauf
   useEffect(() => {
     if (!loaded) return;
-    if (window.storage) window.storage.set('schichtplan:kw21:v11', JSON.stringify(plan)).catch(() => {});
-  }, [plan, loaded]);
+    if (!window.storage) return;
+    const payload = JSON.stringify({ plaene, urlaube, verlauf });
+    window.storage.set('schichtplan:v12', payload).catch(() => {});
+  }, [plaene, urlaube, verlauf, loaded]);
 
   const verstoesse = useMemo(() => validateWoche(plan, AERZTE), [plan]);
   const verstoesseJeZelle = useMemo(() => {
@@ -1806,14 +2309,43 @@ export default function Schichtplan() {
 
   const saveEintrag = (arztId, tagId, eintrag) => {
     const arzt = AERZTE.find(a => a.id === arztId);
-    const tag = WOCHENTAGE.find(t => t.id === tagId);
+    const tag = tageInfo.find(t => t.id === tagId) || WOCHENTAGE.find(t => t.id === tagId);
     const vorher = plan[arztId]?.[tagId];
+
+    // Wenn Urlaub/Krank gewählt wurde: Eintrag in die urlaube-Liste schreiben
+    // (eintägig, nur dieser Tag). Die bestehende Rohplanung bleibt unberührt.
+    if ((eintrag.status === 'urlaub' || eintrag.status === 'krank') && tag?.iso) {
+      const id = `u-${arztId}-${tag.iso}-${Date.now()}`;
+      setUrlaube(prev => [
+        // bestehenden Urlaub an diesem Tag entfernen
+        ...prev.filter(u => !(u.arztId === arztId && tag.iso >= u.vonISO && tag.iso <= u.bisISO && (u.vonISO === u.bisISO))),
+        { id, arztId, vonISO: tag.iso, bisISO: tag.iso, status: eintrag.status },
+      ]);
+      logEintrag(`${arzt.kurz} ${tag.label} ${tag.datum || ''}: ${eintrag.status === 'urlaub' ? 'Urlaub' : 'krank'} eingetragen`);
+      setEditing(null);
+      return;
+    }
+
+    // Wenn vorher Urlaub/Krank war und jetzt Arbeit/Frei: Urlaubs­einträge entfernen
+    if ((vorher?.status === 'urlaub' || vorher?.status === 'krank') && tag?.iso) {
+      setUrlaube(prev => prev.filter(u => !(u.arztId === arztId && tag.iso >= u.vonISO && tag.iso <= u.bisISO && u.vonISO === u.bisISO)));
+    }
+
     setPlan(p => ({ ...p, [arztId]: { ...p[arztId], [tagId]: eintrag } }));
     logEintrag(beschreibeDiff(vorher, eintrag, arzt, tag));
     setEditing(null);
   };
 
-  const zuruecksetzen = () => { if (confirm('Plan auf Normalbetrieb-Vorlage zurücksetzen?')) setPlan(initialPlan()); };
+  const zuruecksetzen = () => {
+    if (confirm(`Plan KW ${aktuelleWoche.woche}/${aktuelleWoche.jahr} auf Normalbetrieb-Vorlage zurücksetzen?`)) {
+      setPlaene(prev => {
+        const n = { ...prev };
+        delete n[wochenKey];
+        return n;
+      });
+      logEintrag(`KW ${aktuelleWoche.woche}/${aktuelleWoche.jahr}: auf Vorlage zurückgesetzt`);
+    }
+  };
 
   const zimmerAutoAlle = () => setPlan(p => {
     let neu = p;
@@ -1913,9 +2445,39 @@ export default function Schichtplan() {
     <div className="min-h-screen bg-stone-50 font-sans text-stone-800">
       <header className="bg-stone-50 border-b border-stone-200">
         <div className="max-w-[1600px] mx-auto px-6 py-5 flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="font-display text-3xl font-semibold text-stone-900 tracking-tight">Dienstplan</h1>
-            <p className="text-stone-500 text-sm mt-0.5">Normalbetrieb · Mo–Do · Stand Mai</p>
+          <div className="flex items-center gap-5 flex-wrap">
+            <div>
+              <h1 className="font-display text-3xl font-semibold text-stone-900 tracking-tight">Dienstplan</h1>
+              <p className="text-stone-500 text-sm mt-0.5">
+                citypraxis · Mo–Do · {tageInfo[0].vollDatum} – {tageInfo[3].vollDatum}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 bg-white border border-stone-200 rounded-lg p-1 shadow-sm">
+              <button
+                onClick={() => setAktuelleWoche(w => wocheNavigieren(w.jahr, w.woche, -1))}
+                className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded"
+                title="Vorherige Woche">
+                <ChevronLeft size={18}/>
+              </button>
+              <div className="px-3 py-1 text-center min-w-[9rem]">
+                <div className="text-[10px] uppercase tracking-widest text-stone-500 font-semibold">Kalenderwoche</div>
+                <div className="font-display font-semibold text-stone-900 tabular-nums text-lg leading-tight">
+                  KW {aktuelleWoche.woche} · {aktuelleWoche.jahr}
+                </div>
+              </div>
+              <button
+                onClick={() => setAktuelleWoche(w => wocheNavigieren(w.jahr, w.woche, 1))}
+                className="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded"
+                title="Nächste Woche">
+                <ChevronRight size={18}/>
+              </button>
+              <button
+                onClick={() => setAktuelleWoche(isoWochenInfo(new Date()))}
+                className="px-2 py-1 text-[11px] font-medium text-brand-700 hover:text-brand-800 hover:bg-brand-50 rounded border-l border-stone-200 ml-1"
+                title="Zur aktuellen Woche springen">
+                Heute
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={zimmerAutoAlle}
@@ -1926,14 +2488,16 @@ export default function Schichtplan() {
               className="flex items-center gap-2 px-4 py-2 bg-stone-50 border border-stone-300 rounded text-sm text-stone-800 hover:bg-stone-100">
               <Download size={15}/> CSV
             </button>
-            <button onClick={zuruecksetzen} className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800">Zurücksetzen</button>
+            <button onClick={zuruecksetzen} className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800">KW zurücksetzen</button>
           </div>
         </div>
 
         <div className="max-w-[1600px] mx-auto px-6 flex items-center gap-1">
           {[
-            { id: 'woche', label: 'Wochenplan', icon: <Calendar size={14}/> },
-            { id: 'zimmer', label: 'Zimmerplan', icon: <Grid3x3 size={14}/> },
+            { id: 'woche',   label: 'Wochenplan', icon: <Calendar size={14}/> },
+            { id: 'zimmer',  label: 'Zimmerplan', icon: <Grid3x3 size={14}/> },
+            { id: 'urlaub',  label: `Urlaub${urlaube.length ? ' · ' + urlaube.length : ''}`, icon: <Umbrella size={14}/> },
+            { id: 'uebersicht', label: 'Jahresübersicht', icon: <CalendarDays size={14}/> },
             { id: 'verlauf', label: `Verlauf${verlauf.length ? ' · ' + verlauf.length : ''}`, icon: <Clock size={14}/> },
           ].map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
@@ -1962,7 +2526,7 @@ export default function Schichtplan() {
             {(() => {
               // Abwesenheiten pro Tag sammeln
               const abwesend = {};
-              for (const tag of WOCHENTAGE) {
+              for (const tag of tageInfo) {
                 abwesend[tag.id] = [];
                 for (const arzt of AERZTE) {
                   const e = plan[arzt.id]?.[tag.id];
@@ -1971,7 +2535,7 @@ export default function Schichtplan() {
                   }
                 }
               }
-              const tageMitAbwesenheit = WOCHENTAGE.filter(t => abwesend[t.id].length > 0);
+              const tageMitAbwesenheit = tageInfo.filter(t => abwesend[t.id].length > 0);
               if (tageMitAbwesenheit.length === 0) return null;
               return (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
@@ -2091,7 +2655,7 @@ export default function Schichtplan() {
             })()}
 
             {(() => {
-              const tageMitAbw = WOCHENTAGE.filter(t =>
+              const tageMitAbw = tageInfo.filter(t =>
                 AERZTE.some(a => {
                   const e = plan[a.id]?.[t.id];
                   return e?.status === 'urlaub' || e?.status === 'krank';
@@ -2315,9 +2879,13 @@ export default function Schichtplan() {
                   <thead>
                     <tr className="bg-stone-100 border-b border-stone-200">
                       <th className="sticky left-0 bg-stone-100 text-left px-4 py-3 text-xs font-semibold tracking-wide text-stone-500 uppercase w-48 border-r border-stone-200">Arzt</th>
-                      {WOCHENTAGE.map(t => (
-                        <th key={t.id} className="text-left px-4 py-3 text-xs font-semibold tracking-wide text-stone-500 uppercase min-w-[180px]">
-                          {t.label}{t.datum && <span className="text-stone-400 font-normal normal-case"> · {t.datum}</span>}
+                      {tageInfo.map(t => (
+                        <th key={t.id} className={`text-left px-4 py-3 text-xs font-semibold tracking-wide uppercase min-w-[180px] ${t.feiertag ? 'bg-stone-200/70' : ''}`}>
+                          <span className="text-stone-500">{t.label}</span>
+                          <span className="text-stone-400 font-normal normal-case"> · {t.datum}</span>
+                          {t.feiertag && (
+                            <div className="text-[10px] normal-case font-medium text-stone-600 mt-0.5">🏛 {t.feiertag}</div>
+                          )}
                         </th>
                       ))}
                       <th className="text-left px-4 py-3 text-xs font-semibold tracking-wide text-stone-500 uppercase w-24 bg-stone-100">Ist / Soll</th>
@@ -2340,14 +2908,17 @@ export default function Schichtplan() {
                               </div>
                             </div>
                           </td>
-                          {WOCHENTAGE.map(t => {
+                          {tageInfo.map(t => {
                             const e = plan[arzt.id]?.[t.id];
                             const fehler = verstoesseJeZelle[`${arzt.id}:${t.id}`] || [];
+                            const istFeiertag = e?.status === 'feiertag';
                             return (
-                              <td key={t.id} onClick={() => setEditing({ arztId: arzt.id, tag: t })}
-                                className={`px-4 py-3 align-top cursor-pointer border-r border-stone-100 group relative ${fehler.length ? 'bg-red-50' : ''}`}>
+                              <td key={t.id} onClick={() => !istFeiertag && setEditing({ arztId: arzt.id, tag: t })}
+                                className={`px-4 py-3 align-top border-r border-stone-100 group relative ${
+                                  istFeiertag ? 'bg-stone-100/70 cursor-not-allowed' : 'cursor-pointer'
+                                } ${fehler.length ? 'bg-red-50' : ''}`}>
                                 <ZelleInhalt eintrag={e}/>
-                                <Edit3 size={12} className="absolute top-2 right-2 text-stone-300 opacity-0 group-hover:opacity-100"/>
+                                {!istFeiertag && <Edit3 size={12} className="absolute top-2 right-2 text-stone-300 opacity-0 group-hover:opacity-100"/>}
                               </td>
                             );
                           })}
@@ -2377,19 +2948,22 @@ export default function Schichtplan() {
                               </div>
                             </div>
                           </td>
-                          {WOCHENTAGE.map(t => {
+                          {tageInfo.map(t => {
                             const e = plan[arzt.id]?.[t.id];
                             const fehler = verstoesseJeZelle[`${arzt.id}:${t.id}`] || [];
+                            const istFeiertag = e?.status === 'feiertag';
                             return (
-                              <td key={t.id} onClick={() => setEditing({ arztId: arzt.id, tag: t })}
-                                className={`px-4 py-3 align-top cursor-pointer border-r border-stone-100 group relative ${fehler.length ? 'bg-red-50' : ''}`}>
+                              <td key={t.id} onClick={() => !istFeiertag && setEditing({ arztId: arzt.id, tag: t })}
+                                className={`px-4 py-3 align-top border-r border-stone-100 group relative ${
+                                  istFeiertag ? 'bg-stone-100/70 cursor-not-allowed' : 'cursor-pointer'
+                                } ${fehler.length ? 'bg-red-50' : ''}`}>
                                 <ZelleInhalt eintrag={e}/>
                                 {fehler.length > 0 && (
                                   <div className="absolute bottom-1 right-2 text-red-600 text-[10px] flex items-center gap-1">
                                     <AlertCircle size={10}/> {fehler.length}
                                   </div>
                                 )}
-                                <Edit3 size={12} className="absolute top-2 right-2 text-stone-300 opacity-0 group-hover:opacity-100"/>
+                                {!istFeiertag && <Edit3 size={12} className="absolute top-2 right-2 text-stone-300 opacity-0 group-hover:opacity-100"/>}
                               </td>
                             );
                           })}
@@ -2465,12 +3039,13 @@ export default function Schichtplan() {
         {tab === 'zimmer' && (
           <>
             <div className="flex items-center gap-1 bg-stone-50 border border-stone-200 rounded-lg p-1 w-fit flex-wrap">
-              {WOCHENTAGE.map(t => (
+              {tageInfo.map(t => (
                 <button key={t.id} onClick={() => setZimmerTag(t.id)}
                   className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
                     zimmerTag === t.id ? 'bg-brand-500 text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
-                  }`}>
+                  } ${t.feiertag ? 'opacity-60' : ''}`}>
                   {t.label} <span className="opacity-60">{t.datum}</span>
+                  {t.feiertag && <span className="ml-1 text-[10px]">🏛</span>}
                 </button>
               ))}
             </div>
@@ -2479,7 +3054,7 @@ export default function Schichtplan() {
               plan={plan}
               tagId={zimmerTag}
               onAuto={() => zimmerAutoTag(zimmerTag)}
-              onEdit={(arztId, tagId) => setEditing({ arztId, tag: WOCHENTAGE.find(t => t.id === tagId) })}
+              onEdit={(arztId, tagId) => setEditing({ arztId, tag: tageInfo.find(t => t.id === tagId) })}
               onZuweisen={zuweisenBlock}
             />
 
@@ -2492,6 +3067,23 @@ export default function Schichtplan() {
               HB-/VSS-Blöcke erscheinen in der Zeile „Extern".
             </div>
           </>
+        )}
+
+        {tab === 'urlaub' && (
+          <UrlaubsTab
+            urlaube={urlaube}
+            setUrlaube={setUrlaube}
+            logEintrag={logEintrag}
+            onJumpToWeek={(jahr, woche) => { setAktuelleWoche({ jahr, woche }); setTab('woche'); }}
+          />
+        )}
+
+        {tab === 'uebersicht' && (
+          <JahresUebersicht
+            urlaube={urlaube}
+            aktuellesJahr={aktuelleWoche.jahr}
+            onJumpToWeek={(jahr, woche) => { setAktuelleWoche({ jahr, woche }); setTab('woche'); }}
+          />
         )}
 
         {tab === 'verlauf' && (
@@ -2507,7 +3099,6 @@ export default function Schichtplan() {
                 <button onClick={() => {
                   if (confirm('Gesamten Verlauf löschen?')) {
                     setVerlauf([]);
-                    if (window.storage) window.storage.set('schichtplan:verlauf', '[]').catch(() => {});
                   }
                 }}
                 className="text-xs text-stone-500 hover:text-red-700">Verlauf löschen</button>

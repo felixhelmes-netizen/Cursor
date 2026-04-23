@@ -4,12 +4,14 @@
 
 **Öffne diesen Link auf deinem iPhone/iPad in Safari:**
 
-👉 **<https://litter.catbox.moe/h1me65.html>** 👈
+👉 **<https://litter.catbox.moe/dxorse.html>** 👈
 
 - Funktioniert sofort, ohne Anmeldung, ohne GitHub-Konto.
-- Hochgeladen am 23.04.2026 um 21:21 UTC (enthält das citypraxis-
-  angelehnte Design + die neuen Arzt-Farben + die feineren
-  Besetzungs­ziele in 7 Zeitfenstern).
+- Hochgeladen am 23.04.2026 um 22:05 UTC.
+- **Neu in dieser Version:** Kalender­wochen-Navigation mit „Heute"-
+  Sprung, eigener Urlaubs-Tab mit Zeitraum-Eingabe, Jahres­übersicht
+  mit KW-Raster, Feiertage Baden-Württemberg automatisch berechnet
+  (inkl. Ostern/Pfingsten/Fronleichnam).
 - **Verfällt nach 72 Stunden** (Dienst löscht Dateien automatisch).
 - Wenn der Link abgelaufen ist, sag mir einfach Bescheid — ich lade
   sofort eine neue Version hoch.
@@ -103,7 +105,27 @@ weniger Sekunden einen neuen an.
 | Christine Kühn | Pink |
 | Tini Sellenthin | Amber |
 
-## ✅ Besetzungs-Ziele (neu)
+## 📅 Kalender, Urlaube und Feiertage
+
+- **Jede Kalenderwoche** bekommt einen eigenen Plan. Mit den
+  Pfeil-Tasten im Header („< KW 17 · 2026 >") blätterst du zwischen
+  Wochen — die KW-Nummer und das Datum passen sich automatisch an.
+- **„Heute"**-Knopf springt sofort zur aktuellen Woche.
+- **Urlaube** trägst du im neuen Tab „Urlaub" als **Zeitraum** ein
+  (Von-Bis). Der Urlaub wirkt automatisch in **allen** betroffenen
+  Wochen, auch wenn er über den Jahreswechsel geht. Klick auf die
+  KW-Zahl in der Urlaubs­liste springt direkt zur betroffenen Woche.
+- **Jahres­übersicht** (Tab ganz rechts): farbiges KW-Raster pro Arzt
+  für das ganze Jahr, zeigt dir auf einen Blick, wer wann im Urlaub
+  oder krank ist. Feiertags-Wochen sind mit 🏛 markiert.
+- **Feiertage Baden-Württemberg** werden automatisch eingerechnet —
+  Neujahr, Heilige Drei Könige, Karfreitag, Ostermontag, Tag der
+  Arbeit, Christi Himmelfahrt, Pfingstmontag, Fronleichnam, Tag der
+  Deutschen Einheit, Allerheiligen, 1. und 2. Weihnachtstag. An
+  Feiertagen ist die Zelle im Wochenplan nicht editierbar und
+  entsprechend markiert.
+
+## ✅ Besetzungs-Ziele
 
 Die App prüft automatisch 7 Zeitfenster pro Werktag:
 
