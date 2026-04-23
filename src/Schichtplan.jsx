@@ -1104,12 +1104,12 @@ function initialPlan() {
 
 function ZelleInhalt({ eintrag }) {
   if (!eintrag || eintrag.status === 'frei') return <span className="text-stone-400 italic text-sm">frei</span>;
-  if (eintrag.status === 'urlaub') return <span className="text-amber-700 font-medium text-sm">Urlaub</span>;
+  if (eintrag.status === 'urlaub') return <span className="text-orange-600 font-medium text-sm">Urlaub</span>;
   if (eintrag.status === 'krank')  return <span className="text-red-700 font-medium text-sm">krank</span>;
 
   const sorted = [...(eintrag.blocks || [])].sort((a,b) => zeitZuMin(a.s) - zeitZuMin(b.s));
   const zeilen = [];
-  if (eintrag.flex) zeilen.push(<div key="hb" className="text-amber-800 font-semibold text-xs tracking-wide mb-1">HB TAG</div>);
+  if (eintrag.flex) zeilen.push(<div key="hb" className="text-accent-700 font-semibold text-xs tracking-wide mb-1">HB TAG</div>);
 
   for (let i = 0; i < sorted.length; i++) {
     const b = sorted[i];
@@ -1212,7 +1212,7 @@ function EditorModal({ eintrag, arzt, tag, onSave, onClose }) {
       <div className="bg-stone-50 rounded-lg shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="border-b border-stone-200 px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="font-serif text-xl text-stone-900">{arzt.name}</h3>
+            <h3 className="font-display text-xl font-semibold text-stone-900">{arzt.name}</h3>
             <p className="text-stone-500 text-sm">{tag.label}, {tag.datum} · {arzt.rolle === 'chef' ? 'Chef' : arzt.rolle === 'facharzt' ? 'Fachärztin' : 'Assistenz'} · {arzt.prozent}%</p>
           </div>
           <button onClick={onClose} className="text-stone-500 hover:text-stone-900"><X size={20}/></button>
@@ -1371,7 +1371,7 @@ function EditorModal({ eintrag, arzt, tag, onSave, onClose }) {
                     );
                   })}
                 </div>
-                <button onClick={addBlock} className="mt-2 text-sm text-amber-800 hover:text-amber-900 flex items-center gap-1">
+                <button onClick={addBlock} className="mt-2 text-sm text-brand-700 hover:text-brand-800 flex items-center gap-1 font-medium">
                   <Plus size={14}/> Block hinzufügen
                 </button>
               </div>
@@ -1394,7 +1394,7 @@ function EditorModal({ eintrag, arzt, tag, onSave, onClose }) {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={state.flex} onChange={e => setState(s => ({ ...s, flex: e.target.checked }))}
                     className="w-4 h-4"/>
-                  <span className="text-sm text-stone-800"><span className="text-amber-800 font-semibold">HB-Tag</span> (Flex-Tag)</span>
+                  <span className="text-sm text-stone-800"><span className="text-accent-700 font-semibold">HB-Tag</span> (Flex-Tag)</span>
                 </label>
               )}
             </>
@@ -1415,7 +1415,7 @@ function Kennzahl({ icon, label, wert, detail, akzent }) {
   return (
     <div className="bg-stone-50 border border-stone-200 rounded-lg px-4 py-3">
       <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">{icon} {label}</div>
-      <div className={`font-serif text-2xl mt-1 ${farbe}`}>{wert}</div>
+      <div className={`font-display text-2xl font-semibold mt-1 ${farbe}`}>{wert}</div>
       <div className="text-xs text-stone-500">{detail}</div>
     </div>
   );
@@ -1470,7 +1470,7 @@ function ZimmerGantt({ plan, tagId, onAuto, onEdit, onZuweisen }) {
           Zimmerbelegung {WOCHENTAGE.find(t => t.id === tagId)?.label}
         </div>
         <button onClick={onAuto}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-800 text-amber-50 rounded text-xs font-medium hover:bg-amber-900">
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-500 text-stone-900 rounded text-xs font-semibold hover:bg-brand-600 shadow-sm">
           <Wand2 size={13}/> Neu zuweisen
         </button>
       </div>
@@ -1537,8 +1537,8 @@ function ZimmerGantt({ plan, tagId, onAuto, onEdit, onZuweisen }) {
 
           {/* Extern/Hausbesuch/Video/Puffer-Reserve */}
           {externe.length > 0 && (
-            <div className="flex bg-amber-50/40 border-t-2 border-b border-amber-200">
-              <div className="w-[140px] shrink-0 px-3 py-2 flex items-center text-sm font-medium text-amber-900 border-r border-amber-200">
+            <div className="flex bg-accent-50/60 border-t-2 border-b border-accent-200">
+              <div className="w-[140px] shrink-0 px-3 py-2 flex items-center text-sm font-medium text-accent-800 border-r border-accent-200">
                 <Home size={13} className="mr-1"/> Ohne Zimmer
               </div>
               <div className="relative" style={{ width: gesamtBreite, height: 44 }}>
@@ -1891,18 +1891,16 @@ export default function Schichtplan() {
   }, [plan]);
 
   return (
-    <div className="min-h-screen bg-stone-100 font-sans">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;600&family=Inter:wght@400;500;600&display=swap'); .font-sans { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; } .font-serif { font-family: 'Fraunces', ui-serif, Georgia, serif; }`}</style>
-
+    <div className="min-h-screen bg-stone-50 font-sans text-stone-800">
       <header className="bg-stone-50 border-b border-stone-200">
         <div className="max-w-[1600px] mx-auto px-6 py-5 flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="font-serif text-3xl text-stone-900 tracking-tight">Dienstplan</h1>
+            <h1 className="font-display text-3xl font-semibold text-stone-900 tracking-tight">Dienstplan</h1>
             <p className="text-stone-500 text-sm mt-0.5">Normalbetrieb · Mo–Do · Stand Mai</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={zimmerAutoAlle}
-              className="flex items-center gap-2 px-4 py-2 bg-amber-800 text-amber-50 rounded text-sm font-medium hover:bg-amber-900">
+              className="flex items-center gap-2 px-4 py-2 bg-brand-500 text-stone-900 rounded text-sm font-semibold hover:bg-brand-600 shadow-sm">
               <Wand2 size={15}/> Zimmer (ganze Woche)
             </button>
             <button onClick={exportCSV}
@@ -1921,7 +1919,7 @@ export default function Schichtplan() {
           ].map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
               className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                tab === t.id ? 'border-stone-900 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800'
+                tab === t.id ? 'border-brand-500 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800'
               }`}>
               {t.icon} {t.label}
             </button>
@@ -2131,10 +2129,10 @@ export default function Schichtplan() {
 
               return (
                 <div className="bg-stone-50 border border-stone-200 rounded-lg overflow-hidden">
-                  <div className="flex items-center justify-between px-5 py-3 border-b border-stone-200 bg-gradient-to-r from-amber-50 to-transparent">
+                  <div className="flex items-center justify-between px-5 py-3 border-b border-stone-200 bg-gradient-to-r from-brand-50 to-transparent">
                     <div className="flex items-center gap-2">
-                      <Wand2 size={16} className="text-amber-800"/>
-                      <h2 className="font-serif text-lg text-stone-900">Vertretungs-Assistent</h2>
+                      <Wand2 size={16} className="text-brand-700"/>
+                      <h2 className="font-display text-lg font-semibold text-stone-900">Vertretungs-Assistent</h2>
                       <span className="text-xs text-stone-500">· Verschiebungen ohne Veränderung der Gesamtarbeitszeit</span>
                     </div>
                     {totalAbgelehnt > 0 && (
@@ -2307,8 +2305,8 @@ export default function Schichtplan() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="bg-amber-50/50">
-                      <td colSpan={6} className="px-4 py-1.5 text-[11px] font-semibold tracking-widest text-amber-900 uppercase">Chefs · ohne Pausenpflicht</td>
+                    <tr className="bg-brand-50/60">
+                      <td colSpan={6} className="px-4 py-1.5 text-[11px] font-semibold tracking-widest text-brand-800 uppercase">Chefs · ohne Pausenpflicht</td>
                     </tr>
                     {chefs.map(arzt => {
                       const s = statPro(arzt);
@@ -2390,7 +2388,7 @@ export default function Schichtplan() {
 
             {verstoesse.length > 0 ? (
               <div className="bg-stone-50 border border-stone-200 rounded-lg p-5">
-                <h2 className="font-serif text-xl text-stone-900 mb-3 flex items-center gap-2">
+                <h2 className="font-display text-xl font-semibold text-stone-900 mb-3 flex items-center gap-2">
                   <AlertCircle size={18} className="text-red-600"/> Regelprüfung & Lösungsvorschläge
                 </h2>
                 <ul className="space-y-3">
@@ -2433,10 +2431,10 @@ export default function Schichtplan() {
 
             <div className="text-xs text-stone-500 leading-relaxed">
               <span className="font-semibold text-stone-700">Legende:</span>{' '}
-              <span className="text-amber-800 font-semibold">HBR</span> Hausbesuch Runde ·
-              <span className="text-amber-800 font-semibold ml-2">HBA</span> Akut ·
-              <span className="text-amber-800 font-semibold ml-2">VSS</span> Videosprechstunde (individuell) ·
-              <span className="text-amber-800 font-semibold ml-2">ST</span> Spätsprechstunde.{' '}
+              <span className="text-accent-700 font-semibold">HBR</span> Hausbesuch Runde ·
+              <span className="text-accent-700 font-semibold ml-2">HBA</span> Akut ·
+              <span className="text-accent-700 font-semibold ml-2">VSS</span> Videosprechstunde (individuell) ·
+              <span className="text-accent-700 font-semibold ml-2">ST</span> Spätsprechstunde.{' '}
               <span className="text-violet-800 font-semibold ml-2">HB-Puffer</span> letzte 2h, bei Ausfall Hausbesuche ·
               <span className="text-sky-800 font-semibold ml-2">VSS-Puffer</span> 12–14 Uhr, bei Flex-Ausfall VSS.{' '}
               Beide Puffer laufen im Normalbetrieb als reguläre Sprechstunde im Zimmer.
@@ -2451,7 +2449,7 @@ export default function Schichtplan() {
               {WOCHENTAGE.map(t => (
                 <button key={t.id} onClick={() => setZimmerTag(t.id)}
                   className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                    zimmerTag === t.id ? 'bg-stone-900 text-stone-50' : 'text-stone-600 hover:text-stone-900'
+                    zimmerTag === t.id ? 'bg-brand-500 text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
                   }`}>
                   {t.label} <span className="opacity-60">{t.datum}</span>
                 </button>
@@ -2481,7 +2479,7 @@ export default function Schichtplan() {
           <div className="bg-stone-50 border border-stone-200 rounded-lg overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-stone-200">
               <div>
-                <h2 className="font-serif text-xl text-stone-900 flex items-center gap-2">
+                <h2 className="font-display text-xl font-semibold text-stone-900 flex items-center gap-2">
                   <Clock size={18}/> Änderungs-Verlauf
                 </h2>
                 <p className="text-xs text-stone-500 mt-0.5">Jede Plan-Änderung wird hier protokolliert. Älteste Einträge werden nach 200 Zeilen verworfen.</p>

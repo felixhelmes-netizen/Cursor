@@ -4,10 +4,12 @@
 
 **Öffne diesen Link auf deinem iPhone/iPad in Safari:**
 
-👉 **<https://litter.catbox.moe/n5xpnu.html>** 👈
+👉 **<https://litter.catbox.moe/h7vkcz.html>** 👈
 
 - Funktioniert sofort, ohne Anmeldung, ohne GitHub-Konto.
-- Hochgeladen am 23.04.2026 um 18:17 UTC.
+- Hochgeladen am 23.04.2026 um 21:03 UTC (enthält das neue
+  citypraxis-angelehnte Design — Limetten-Grün, Teal-Akzente,
+  Lilex-Schrift).
 - **Verfällt nach 72 Stunden** (Dienst löscht Dateien automatisch).
 - Wenn der Link abgelaufen ist, sag mir einfach Bescheid — ich lade
   sofort eine neue Version hoch.
@@ -72,6 +74,27 @@ bekommst. Wähle **einen** davon:
 Die einfachste Lösung, wenn du am Repo nichts ändern willst. Sag mir
 jedes Mal Bescheid, wenn der Link abgelaufen ist — ich lege binnen
 weniger Sekunden einen neuen an.
+
+---
+
+## 🎨 Neues Design (Stand: dieser PR)
+
+Die App-Optik ist an das Erscheinungsbild von
+[www.citypraxis.de](https://www.citypraxis.de) angelehnt:
+
+- **Primärfarbe** Limetten-Grün `#a9d600` (für Buttons, aktive Tabs,
+  Sektionsmarker).
+- **Akzentfarbe** Teal `#3bafbf` (für die „Ohne Zimmer"-Zone,
+  HBR/HBA/VSS/ST-Labels und HB-Tag-Markierungen).
+- **Schriftart** Lilex — dieselbe Schrift wie auf citypraxis.de.
+- **Neutrale Graustufen** auf das kühlere Blaugrau `#333c4e` / `#fbfbfb`
+  umgestellt (an die Site angepasst).
+- **App-Icon** neu im Praxis-Branding.
+
+Semantische Amber-Töne bleiben erhalten (Validierungs-Warnungen,
+Diskrepanz-Panels, mittlere Stufe im Vertretungsassistenten) — weil
+„Amber" dort eine inhaltliche Bedeutung hat. Das Branding betrifft nur
+die neutralen UI-Elemente.
 
 ---
 
