@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { AlertCircle, CheckCircle2, Calendar, Users, Download, Edit3, X, Plus, Trash2, Home, Grid3x3, Wand2, Lightbulb, Clock, Info, ChevronLeft, ChevronRight, CalendarDays, Umbrella } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { AlertCircle, CheckCircle2, Calendar, Users, Download, Upload, Edit3, X, Plus, Trash2, Home, Grid3x3, Wand2, Lightbulb, Clock, Info, ChevronLeft, ChevronRight, CalendarDays, Umbrella, Printer, Save, HardDrive } from 'lucide-react';
 
 // ============================================================
 // STAMMDATEN
@@ -2168,6 +2168,254 @@ function JahresUebersicht({ urlaube, aktuellesJahr, onJumpToWeek }) {
 }
 
 // ============================================================
+// DRUCK-ANSICHTEN (DIN A4 Querformat)
+// ============================================================
+
+// Wochenplan als Druck-Tabelle (Arzt × Mo–Do + Ist/Soll).
+// Nutzt die gleichen derived-Daten wie der Bildschirm, aber mit
+// hart kontrastreichem, auf Papier lesbarem Styling.
+function DruckWochenplan({ plan, tageInfo, aktuelleWoche }) {
+  const hexFarben = {
+    frohmut:'#ef4444', duerr:'#8b5cf6', beiche:'#eab308', felix:'#f97316',
+    elsaesser:'#3b82f6', koenneke:'#84cc16', wittig:'#8b5e3c',
+    caro:'#f43f5e', daniel:'#10b981', leo:'#06b6d4', sarina:'#6366f1',
+    christineK:'#ec4899', tini:'#f59e0b',
+  };
+
+  const renderZelle = (arztId, tagId) => {
+    const e = plan[arztId]?.[tagId];
+    if (!e || e.status === 'frei') return <span style={{ color:'#888', fontStyle:'italic' }}>frei</span>;
+    if (e.status === 'urlaub')   return <strong style={{ color:'#c2410c' }}>Urlaub</strong>;
+    if (e.status === 'krank')    return <strong style={{ color:'#b91c1c' }}>krank</strong>;
+    if (e.status === 'feiertag') return <em style={{ color:'#555' }}>{e.feiertag || 'Feiertag'}</em>;
+    const sorted = [...(e.blocks || [])].sort((a,b) => zeitZuMin(a.s) - zeitZuMin(b.s));
+    return (
+      <div>
+        {e.flex && <div style={{ fontWeight:600, fontSize:'9pt', color:'#2e8c99' }}>HB-TAG</div>}
+        {sorted.map((b, i) => {
+          const zeilen = [];
+          zeilen.push(
+            <div key={i} style={{ fontVariantNumeric:'tabular-nums', fontSize:'9.5pt' }}>
+              <strong>{b.s}–{b.e}</strong>
+              {b.label && <span style={{ marginLeft:'3pt', color:'#2e8c99' }}>{b.label}</span>}
+              {b.puffer && <span style={{ marginLeft:'3pt', color:'#6d28d9', fontWeight:600 }}>HB-Puffer</span>}
+              {b.vssp && <span style={{ marginLeft:'3pt', color:'#0369a1', fontWeight:600 }}>VSS-Puffer</span>}
+              {b.zimmer && <span style={{ marginLeft:'3pt', color:'#333c4e', opacity:0.7 }}>· {b.zimmer}</span>}
+            </div>
+          );
+          if (i < sorted.length - 1) {
+            const gap = zeitZuMin(sorted[i+1].s) - zeitZuMin(b.e);
+            if (gap > 0) zeilen.push(
+              <div key={`p${i}`} style={{ fontSize:'8pt', color:'#888', fontStyle:'italic' }}>
+                {b.e}–{sorted[i+1].s} Pause
+              </div>
+            );
+          }
+          return zeilen;
+        })}
+      </div>
+    );
+  };
+
+  const summe = (arzt) => {
+    let min = 0;
+    for (const t of WOCHENTAGE) {
+      const e = plan[arzt.id]?.[t.id];
+      if (e?.status === 'arbeit') min += arbeitsMinuten(e);
+    }
+    return min / 60;
+  };
+
+  return (
+    <div className="print-page" style={{ padding:'0', color:'#000' }}>
+      <header style={{ display:'flex', alignItems:'flex-end', justifyContent:'space-between', borderBottom:'0.75pt solid #333c4e', paddingBottom:'3mm', marginBottom:'4mm' }}>
+        <div>
+          <div style={{ fontSize:'10pt', color:'#747474', textTransform:'uppercase', letterSpacing:'0.1em', fontWeight:600 }}>Dienstplan · citypraxis</div>
+          <div style={{ fontSize:'20pt', fontWeight:600, color:'#333c4e' }}>
+            KW {aktuelleWoche.woche} · {aktuelleWoche.jahr}
+          </div>
+          <div style={{ fontSize:'10pt', color:'#555b66' }}>
+            {tageInfo[0].vollDatum} – {tageInfo[3].vollDatum}
+          </div>
+        </div>
+        <div style={{ textAlign:'right', fontSize:'8pt', color:'#747474' }}>
+          Gedruckt am {new Date().toLocaleDateString('de-DE')} {new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' })}
+        </div>
+      </header>
+
+      <table className="print-table">
+        <thead>
+          <tr>
+            <th style={{ width:'38mm', textAlign:'left' }}>Arzt</th>
+            {tageInfo.map(t => (
+              <th key={t.id} style={{ textAlign:'left' }}>
+                {t.label}<br/>
+                <span style={{ fontWeight:400, fontSize:'8.5pt', color:'#555b66' }}>{t.vollDatum}</span>
+                {t.feiertag && <div style={{ fontSize:'8pt', color:'#555b66', fontWeight:500 }}>{t.feiertag}</div>}
+              </th>
+            ))}
+            <th style={{ width:'18mm', textAlign:'right' }}>Summe</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="print-sub">
+            <td colSpan={6} style={{ fontSize:'8.5pt', fontWeight:600, textTransform:'uppercase', letterSpacing:'0.08em', color:'#6d8f00' }}>
+              Chefs
+            </td>
+          </tr>
+          {AERZTE.filter(a => a.rolle === 'chef').map(arzt => (
+            <tr key={arzt.id}>
+              <td>
+                <span className="print-dot" style={{ background: hexFarben[arzt.id] }}/>
+                <strong>{arzt.name}</strong><br/>
+                <span style={{ fontSize:'8.5pt', color:'#555b66' }}>{arzt.prozent}% · {arzt.zimmer?.join(', ') || '—'}</span>
+              </td>
+              {tageInfo.map(t => <td key={t.id}>{renderZelle(arzt.id, t.id)}</td>)}
+              <td style={{ textAlign:'right', fontVariantNumeric:'tabular-nums' }}><strong>{summe(arzt).toFixed(1)} h</strong></td>
+            </tr>
+          ))}
+
+          <tr className="print-sub">
+            <td colSpan={6} style={{ fontSize:'8.5pt', fontWeight:600, textTransform:'uppercase', letterSpacing:'0.08em', color:'#555b66' }}>
+              Fachärztin &amp; Assistent:innen
+            </td>
+          </tr>
+          {AERZTE.filter(a => a.rolle !== 'chef').map(arzt => {
+            const ist = summe(arzt);
+            const soll = sollStundenMoDo(arzt);
+            const diff = ist - soll;
+            return (
+              <tr key={arzt.id}>
+                <td>
+                  <span className="print-dot" style={{ background: hexFarben[arzt.id] }}/>
+                  <strong>{arzt.name}</strong><br/>
+                  <span style={{ fontSize:'8.5pt', color:'#555b66' }}>{arzt.prozent}% · {arzt.rolle === 'facharzt' ? 'FÄ' : 'Assi'}</span>
+                </td>
+                {tageInfo.map(t => <td key={t.id}>{renderZelle(arzt.id, t.id)}</td>)}
+                <td style={{ textAlign:'right', fontVariantNumeric:'tabular-nums' }}>
+                  <strong>{ist.toFixed(1)} h</strong><br/>
+                  <span style={{ fontSize:'8pt', color: Math.abs(diff) <= 2 ? '#6d8f00' : '#b91c1c' }}>
+                    Soll {soll} h
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <footer style={{ marginTop:'4mm', fontSize:'8pt', color:'#747474', borderTop:'0.25pt solid #d1d1d1', paddingTop:'2mm' }}>
+        <strong style={{ color:'#2e8c99' }}>HBR</strong> Hausbesuch Runde · <strong style={{ color:'#2e8c99' }}>HBA</strong> Akut · <strong style={{ color:'#2e8c99' }}>VSS</strong> Video-Sprechstunde · <strong style={{ color:'#2e8c99' }}>ST</strong> Spät-Sprechstunde · <strong style={{ color:'#6d28d9' }}>HB-Puffer</strong> letzte 2 h · <strong style={{ color:'#0369a1' }}>VSS-Puffer</strong> 12–14 Uhr · Mo–Do 07:00–21:00
+      </footer>
+    </div>
+  );
+}
+
+// Zimmerplan-Druckansicht: der angezeigte Tag als Gantt-artiges Raster,
+// ein Zimmer pro Zeile, plus eine Zeile für Termine ohne Zimmer (HB/VSS).
+function DruckZimmerplan({ plan, tagId, tageInfo }) {
+  const tag = tageInfo.find(t => t.id === tagId) || WOCHENTAGE.find(t => t.id === tagId);
+  const hexFarben = {
+    frohmut:'#ef4444', duerr:'#8b5cf6', beiche:'#eab308', felix:'#f97316',
+    elsaesser:'#3b82f6', koenneke:'#84cc16', wittig:'#8b5e3c',
+    caro:'#f43f5e', daniel:'#10b981', leo:'#06b6d4', sarina:'#6366f1',
+    christineK:'#ec4899', tini:'#f59e0b',
+  };
+  const hexBg = {
+    frohmut:'#fecaca', duerr:'#ddd6fe', beiche:'#fef08a', felix:'#fed7aa',
+    elsaesser:'#bfdbfe', koenneke:'#d9f99d', wittig:'#dfc4a8',
+    caro:'#fecdd3', daniel:'#a7f3d0', leo:'#a5f3fc', sarina:'#c7d2fe',
+    christineK:'#fbcfe8', tini:'#fde68a',
+  };
+
+  const startMin = 7 * 60;
+  const endeMin = 21 * 60;
+  const gesamt = endeMin - startMin;
+
+  const perZimmer = {};
+  const externe = [];
+  for (const zim of ZIMMER) perZimmer[zim] = [];
+  for (const arzt of AERZTE) {
+    const e = plan[arzt.id]?.[tagId];
+    if (e?.status !== 'arbeit') continue;
+    for (const b of (e.blocks || [])) {
+      const item = { arzt, b, s: zeitZuMin(b.s), e: zeitZuMin(b.e) };
+      if (!blockBrauchtZimmer(b)) externe.push(item);
+      else if (b.zimmer && ZIMMER.includes(b.zimmer)) perZimmer[b.zimmer].push(item);
+    }
+  }
+
+  const stundenMarker = [];
+  for (let h = 7; h <= 21; h++) stundenMarker.push(h);
+
+  const renderRow = (label, items, key) => (
+    <div className="print-gantt-row" key={key}>
+      <div className="print-gantt-label">{label}</div>
+      <div className="print-gantt-track">
+        {stundenMarker.map(h => {
+          const x = ((h * 60 - startMin) / gesamt) * 100;
+          return (
+            <div key={h} style={{
+              position:'absolute', top:0, bottom:0, left: `${x}%`,
+              borderLeft: h === 7 ? 'none' : '0.25pt solid #ccc',
+              fontSize:'6.5pt', color:'#747474',
+              padding:'0.5mm 0.5mm',
+            }}>{h}:00</div>
+          );
+        })}
+        {items.sort((a,b) => a.s - b.s).map((it, i) => {
+          const left  = ((it.s - startMin) / gesamt) * 100;
+          const width = ((it.e - it.s) / gesamt) * 100;
+          const badge = it.b.puffer ? 'HB-Puffer' : it.b.vssp ? 'VSS-Puffer' : (it.b.label || '');
+          return (
+            <div key={i} className="print-gantt-block" style={{
+              left: `${left}%`, width: `${width}%`,
+              background: hexBg[it.arzt.id] || '#eee',
+              borderLeftColor: hexFarben[it.arzt.id] || '#444',
+              color:'#1a1a1a',
+            }}>
+              <div style={{ fontWeight:600 }}>{it.arzt.kurz}{badge ? ' · '+badge : ''}</div>
+              <div style={{ fontVariantNumeric:'tabular-nums', fontSize:'7pt', opacity:0.75 }}>{it.b.s}–{it.b.e}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="print-page">
+      <header style={{ display:'flex', alignItems:'flex-end', justifyContent:'space-between', borderBottom:'0.75pt solid #333c4e', paddingBottom:'3mm', marginBottom:'4mm' }}>
+        <div>
+          <div style={{ fontSize:'10pt', color:'#747474', textTransform:'uppercase', letterSpacing:'0.1em', fontWeight:600 }}>Zimmerplan · citypraxis</div>
+          <div style={{ fontSize:'20pt', fontWeight:600, color:'#333c4e' }}>
+            {tag?.label}
+            {tag?.vollDatum && <span style={{ fontWeight:400, fontSize:'14pt', marginLeft:'6pt', color:'#555b66' }}>{tag.vollDatum}</span>}
+          </div>
+          {tag?.feiertag && <div style={{ fontSize:'10pt', color:'#b91c1c', fontWeight:600 }}>🏛 {tag.feiertag}</div>}
+        </div>
+        <div style={{ textAlign:'right', fontSize:'8pt', color:'#747474' }}>
+          Gedruckt am {new Date().toLocaleDateString('de-DE')} {new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' })}
+        </div>
+      </header>
+
+      {ZIMMER.map(zim => renderRow(zim, perZimmer[zim], zim))}
+      {externe.length > 0 && renderRow('Ohne Zimmer', externe, '__ext__')}
+
+      <div style={{ marginTop:'4mm', display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:'2mm', fontSize:'8.5pt' }}>
+        {AERZTE.filter(a => plan[a.id]?.[tagId]?.status === 'arbeit').map(a => (
+          <div key={a.id} style={{ display:'flex', alignItems:'center', gap:'3pt' }}>
+            <span style={{ display:'inline-block', width:'8pt', height:'8pt', background: hexFarben[a.id], borderRadius:'1pt' }}/>
+            <strong>{a.kurz}</strong>
+            <span style={{ color:'#555b66' }}>{a.name.replace('Dr. ','')}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // HAUPT
 // ============================================================
 
@@ -2195,6 +2443,15 @@ export default function Schichtplan() {
   const [abgelehnt, setAbgelehnt] = useState(() => new Set());
   // Pro Lücke: wie viele Stufen wurden schon freigegeben? (Session-State)
   const [stufenAuf, setStufenAuf] = useState({}); // { lueckeKey: maxStufe }
+  // Zeitpunkt der letzten Datei-Sicherung (persistiert, damit App erkennen kann,
+  // wann das letzte Mal ein Backup heruntergeladen wurde)
+  const [letztesBackup, setLetztesBackup] = useState(null);
+  // Druck-Modus: welche Ansicht soll gedruckt werden? ('wochenplan' | 'zimmerplan' | null)
+  const [druckAnsicht, setDruckAnsicht] = useState(null);
+  // Versteckter File-Input für Import
+  const importInputRef = useRef(null);
+  // Sicherungs-Menü im Header auf/zu
+  const [sicherungsMenuOffen, setSicherungsMenuOffen] = useState(false);
 
   // === Ableitung: Plan für die aktuelle Woche ===
   // (1) wenn wir die Woche noch nie angepackt haben, vorbelegen mit der Mai-Vorlage
@@ -2267,9 +2524,10 @@ export default function Schichtplan() {
         const r = await window.storage.get('schichtplan:v12');
         if (r?.value) {
           const data = JSON.parse(r.value);
-          if (data.plaene)  setPlaene(data.plaene);
-          if (data.urlaube) setUrlaube(data.urlaube);
-          if (data.verlauf) setVerlauf(data.verlauf);
+          if (data.plaene)        setPlaene(data.plaene);
+          if (data.urlaube)       setUrlaube(data.urlaube);
+          if (data.verlauf)       setVerlauf(data.verlauf);
+          if (data.letztesBackup) setLetztesBackup(data.letztesBackup);
         } else {
           // Migration: alter Einzel-KW-Plan unter der aktuellen Woche einhängen
           const alt = await window.storage.get('schichtplan:kw21:v11');
@@ -2291,9 +2549,9 @@ export default function Schichtplan() {
   useEffect(() => {
     if (!loaded) return;
     if (!window.storage) return;
-    const payload = JSON.stringify({ plaene, urlaube, verlauf });
+    const payload = JSON.stringify({ plaene, urlaube, verlauf, letztesBackup });
     window.storage.set('schichtplan:v12', payload).catch(() => {});
-  }, [plaene, urlaube, verlauf, loaded]);
+  }, [plaene, urlaube, verlauf, letztesBackup, loaded]);
 
   const verstoesse = useMemo(() => validateWoche(plan, AERZTE), [plan]);
   const verstoesseJeZelle = useMemo(() => {
@@ -2403,8 +2661,9 @@ export default function Schichtplan() {
       const z = WOCHENTAGE.map(t => {
         const e = plan[arzt.id]?.[t.id];
         if (!e || e.status === 'frei') return 'frei';
-        if (e.status === 'urlaub') return 'Urlaub';
-        if (e.status === 'krank') return 'krank';
+        if (e.status === 'urlaub')   return 'Urlaub';
+        if (e.status === 'krank')    return 'krank';
+        if (e.status === 'feiertag') return `Feiertag${e.feiertag ? ' ('+e.feiertag+')' : ''}`;
         const sorted = [...e.blocks].sort((a,b) => zeitZuMin(a.s) - zeitZuMin(b.s));
         const parts = [];
         if (e.flex) parts.push('HB Tag');
@@ -2425,8 +2684,91 @@ export default function Schichtplan() {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'schichtplan-normalbetrieb.csv';
+    a.download = `Dienstplan-KW${aktuelleWoche.woche}-${aktuelleWoche.jahr}.csv`;
     a.click();
+  };
+
+  // =========== SICHERUNG: Export & Import =============================
+  // Gesamter Stand als JSON-Datei → Download. Kann auf beliebigen USB-Stick,
+  // iCloud, Dropbox oder einfach im Downloads-Ordner liegen und per Drag&Drop
+  // oder 'Wiederherstellen' auf einem anderen Gerät importiert werden.
+  const sicherungExportieren = () => {
+    const payload = {
+      typ: 'citypraxis-dienstplan',
+      version: 1,
+      exportiertAm: new Date().toISOString(),
+      daten: { plaene, urlaube, verlauf },
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const d = new Date();
+    a.download = `Dienstplan-Sicherung-${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setLetztesBackup(new Date().toISOString());
+    logEintrag('Sicherung heruntergeladen');
+    setSicherungsMenuOffen(false);
+  };
+
+  const sicherungImportieren = async (file) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (data.typ !== 'citypraxis-dienstplan') {
+        alert('Die Datei sieht nicht wie eine Dienstplan-Sicherung aus.');
+        return;
+      }
+      const d = data.daten || data;
+      const bestaetigung = confirm(
+        `Wiederherstellen aus "${file.name}"?\n\n` +
+        `Die aktuelle Planung auf diesem Gerät wird ersetzt durch:\n` +
+        `• ${Object.keys(d.plaene || {}).length} geplante Woche(n)\n` +
+        `• ${(d.urlaube || []).length} Urlaubs-/Krankheits-Eintrag/e\n\n` +
+        `Tipp: lade vorher eine Sicherung herunter ("Sichern"), falls du die ` +
+        `aktuellen Daten behalten willst.`
+      );
+      if (!bestaetigung) return;
+      if (d.plaene)  setPlaene(d.plaene);
+      if (d.urlaube) setUrlaube(d.urlaube);
+      if (d.verlauf) setVerlauf(d.verlauf);
+      logEintrag(`Sicherung wiederhergestellt: ${file.name}`);
+      setSicherungsMenuOffen(false);
+    } catch (e) {
+      alert('Datei konnte nicht gelesen werden: ' + e.message);
+    }
+  };
+
+  const importTrigger = () => importInputRef.current?.click();
+  const importAusDialog = (e) => {
+    const f = e.target.files?.[0];
+    if (f) sicherungImportieren(f);
+    e.target.value = ''; // damit dieselbe Datei erneut wählbar wäre
+  };
+
+  // Wie alt ist die letzte Sicherung? (In Tagen, für das Mahn-Banner)
+  const tageSeitSicherung = useMemo(() => {
+    if (!letztesBackup) return null;
+    const t = (Date.now() - new Date(letztesBackup).getTime()) / 86400000;
+    return Math.floor(t);
+  }, [letztesBackup]);
+
+  // =========== DRUCKEN ================================================
+  // Setzt den Druck-Modus auf die gewünschte Ansicht, wartet einen Tick,
+  // dann löst es window.print() aus. Der dritte Baustein (@media print CSS
+  // + die PrintAnsicht-Komponente) sorgt für das saubere DIN-A4-Layout.
+  const drucken = (ansicht) => {
+    setDruckAnsicht(ansicht);
+    // warte den nächsten Render-Frame ab, damit das Print-Markup steht
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+        // nach dem Druckdialog zurücksetzen (auch wenn abgebrochen)
+        setTimeout(() => setDruckAnsicht(null), 500);
+      });
+    });
   };
 
   const chefs = AERZTE.filter(a => a.rolle === 'chef');
@@ -2481,18 +2823,93 @@ export default function Schichtplan() {
           </div>
           <div className="flex items-center gap-2">
             <button onClick={zimmerAutoAlle}
-              className="flex items-center gap-2 px-4 py-2 bg-brand-500 text-stone-900 rounded text-sm font-semibold hover:bg-brand-600 shadow-sm">
-              <Wand2 size={15}/> Zimmer (ganze Woche)
+              className="flex items-center gap-2 px-4 py-2 bg-brand-500 text-stone-900 rounded text-sm font-semibold hover:bg-brand-600 shadow-sm"
+              title="Zimmer automatisch für die ganze Woche zuweisen">
+              <Wand2 size={15}/> Zimmer auto
             </button>
-            <button onClick={exportCSV}
-              className="flex items-center gap-2 px-4 py-2 bg-stone-50 border border-stone-300 rounded text-sm text-stone-800 hover:bg-stone-100">
-              <Download size={15}/> CSV
-            </button>
+
+            <div className="flex items-center bg-white border border-stone-300 rounded shadow-sm overflow-hidden">
+              <button onClick={() => drucken(tab === 'zimmer' ? 'zimmerplan' : 'wochenplan')}
+                className="flex items-center gap-2 px-4 py-2 text-sm text-stone-800 hover:bg-stone-100"
+                title="Aktuelle Ansicht ausdrucken (DIN A4)">
+                <Printer size={15}/> Drucken
+              </button>
+              <div className="w-px self-stretch bg-stone-300"/>
+              <button onClick={() => drucken('wochenplan')}
+                className="px-2 py-2 text-xs text-stone-500 hover:bg-stone-100"
+                title="Wochenplan drucken">WP</button>
+              <button onClick={() => drucken('zimmerplan')}
+                className="px-2 py-2 text-xs text-stone-500 hover:bg-stone-100 border-l border-stone-200"
+                title="Zimmerplan des angezeigten Tages drucken">ZP</button>
+            </div>
+
+            {/* Sichern-Menü */}
+            <div className="relative">
+              <button onClick={() => setSicherungsMenuOffen(v => !v)}
+                className={`flex items-center gap-2 px-4 py-2 rounded text-sm font-semibold shadow-sm border
+                  ${tageSeitSicherung !== null && tageSeitSicherung >= 14
+                    ? 'bg-orange-100 border-orange-400 text-orange-900 hover:bg-orange-200'
+                    : 'bg-white border-stone-300 text-stone-800 hover:bg-stone-100'}`}
+                title="Backup / Wiederherstellen">
+                <Save size={15}/> Sichern
+                {tageSeitSicherung !== null && tageSeitSicherung >= 14 && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 bg-orange-500 text-white rounded">!</span>
+                )}
+              </button>
+              {sicherungsMenuOffen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setSicherungsMenuOffen(false)}/>
+                  <div className="absolute right-0 mt-2 w-80 bg-white border border-stone-200 rounded-lg shadow-xl z-40 overflow-hidden">
+                    <div className="px-4 py-3 bg-stone-50 border-b border-stone-200">
+                      <div className="text-xs font-semibold tracking-widest text-stone-500 uppercase">Sicherung</div>
+                      <div className="text-[11px] text-stone-500 mt-0.5">
+                        {letztesBackup
+                          ? `Letzte Sicherung: ${new Date(letztesBackup).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})} um ${new Date(letztesBackup).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr${tageSeitSicherung !== null ? ` (${tageSeitSicherung} Tag${tageSeitSicherung===1?'':'e'} her)` : ''}`
+                          : 'Noch keine Sicherungs-Datei erstellt.'}
+                      </div>
+                    </div>
+                    <button onClick={sicherungExportieren}
+                      className="w-full text-left px-4 py-3 hover:bg-stone-50 border-b border-stone-100 flex items-start gap-3">
+                      <Download size={16} className="text-brand-700 mt-0.5 shrink-0"/>
+                      <div>
+                        <div className="text-sm font-medium text-stone-900">Als Datei sichern (.json)</div>
+                        <div className="text-[11px] text-stone-500 mt-0.5">Lade alle Wochen, Zimmer, Urlaube und den Verlauf als einzelne Datei herunter. Abspeichern auf USB-Stick, iCloud, Dropbox, Google Drive …</div>
+                      </div>
+                    </button>
+                    <button onClick={importTrigger}
+                      className="w-full text-left px-4 py-3 hover:bg-stone-50 border-b border-stone-100 flex items-start gap-3">
+                      <Upload size={16} className="text-brand-700 mt-0.5 shrink-0"/>
+                      <div>
+                        <div className="text-sm font-medium text-stone-900">Aus Datei wiederherstellen</div>
+                        <div className="text-[11px] text-stone-500 mt-0.5">Importiere eine frühere Sicherungs-Datei. Auf dem aktuellen Gerät wird der bisherige Stand überschrieben (nach Rückfrage).</div>
+                      </div>
+                    </button>
+                    <button onClick={exportCSV}
+                      className="w-full text-left px-4 py-3 hover:bg-stone-50 flex items-start gap-3">
+                      <HardDrive size={16} className="text-stone-500 mt-0.5 shrink-0"/>
+                      <div>
+                        <div className="text-sm font-medium text-stone-900">CSV-Export dieser Woche</div>
+                        <div className="text-[11px] text-stone-500 mt-0.5">Tabellenformat zum Öffnen in Excel oder Numbers — nur die angezeigte Kalenderwoche.</div>
+                      </div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
             <button onClick={zuruecksetzen} className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800">KW zurücksetzen</button>
+
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={importAusDialog}
+              className="hidden"
+            />
           </div>
         </div>
 
-        <div className="max-w-[1600px] mx-auto px-6 flex items-center gap-1">
+        <div className="max-w-[1600px] mx-auto px-6 flex items-center gap-1 no-print">
           {[
             { id: 'woche',   label: 'Wochenplan', icon: <Calendar size={14}/> },
             { id: 'zimmer',  label: 'Zimmerplan', icon: <Grid3x3 size={14}/> },
@@ -2510,7 +2927,30 @@ export default function Schichtplan() {
         </div>
       </header>
 
-      <div className="max-w-[1600px] mx-auto px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* Backup-Erinnerungs-Banner — erscheint ab 14 Tagen ohne Sicherung oder wenn nie eine Sicherung erstellt wurde */}
+      {loaded && (letztesBackup == null || (tageSeitSicherung !== null && tageSeitSicherung >= 14)) && (
+        <div className="max-w-[1600px] mx-auto px-6 pt-4 no-print">
+          <div className="bg-orange-50 border border-orange-200 rounded-lg px-4 py-3 flex items-center gap-3 flex-wrap">
+            <Save size={18} className="text-orange-600 shrink-0"/>
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-orange-900">
+                {letztesBackup == null
+                  ? 'Noch keine Sicherung erstellt'
+                  : `Letzte Sicherung ist ${tageSeitSicherung} Tage alt`}
+              </div>
+              <div className="text-xs text-orange-800/80 mt-0.5">
+                Lade den aktuellen Stand als Datei herunter, damit du deine Planung nicht verlierst (z. B. beim Wechsel auf ein anderes Gerät oder bei geleertem Browser-Cache).
+              </div>
+            </div>
+            <button onClick={sicherungExportieren}
+              className="px-3 py-1.5 bg-orange-500 text-white rounded text-xs font-semibold hover:bg-orange-600 flex items-center gap-1.5">
+              <Download size={13}/> Jetzt sichern
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="max-w-[1600px] mx-auto px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-3 no-print">
         <Kennzahl icon={<Users size={16}/>} label="Ärzte" wert="13" detail="6 Chefs · 1 FÄ · 6 Assis"/>
         <Kennzahl icon={<Home size={16}/>} label="Zimmer" wert="7" detail="+ Sono + EKG (Funktion)"/>
         <Kennzahl icon={<AlertCircle size={16}/>} label="Verstöße" wert={String(verstoesse.filter(v => v.level === 'fehler').length)}
@@ -3137,6 +3577,18 @@ export default function Schichtplan() {
           onSave={(e) => saveEintrag(editing.arztId, editing.tag.id, e)}
           onClose={() => setEditing(null)}
         />
+      )}
+
+      {/* Druck-Fragment: unsichtbar am Bildschirm (print-only via CSS), nur beim Drucken aktiv */}
+      {druckAnsicht === 'wochenplan' && (
+        <div className="print-only">
+          <DruckWochenplan plan={plan} tageInfo={tageInfo} aktuelleWoche={aktuelleWoche}/>
+        </div>
+      )}
+      {druckAnsicht === 'zimmerplan' && (
+        <div className="print-only">
+          <DruckZimmerplan plan={plan} tagId={zimmerTag} tageInfo={tageInfo}/>
+        </div>
       )}
     </div>
   );

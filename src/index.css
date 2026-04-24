@@ -12,3 +12,122 @@ body {
   font-feature-settings: 'ss01', 'cv01';
   color: #333c4e;
 }
+
+/* ==========================================================================
+   DRUCK-LAYOUT (DIN A4)
+   Idee:
+   - Solange kein Drucken läuft, ist .print-only unsichtbar.
+   - Beim Drucken wird der normale Dienstplan-Aufbau ausgeblendet (alles mit
+     .no-print) und stattdessen nur der .print-only-Container gezeigt.
+   - Seitenformat A4 Querformat (landscape), Ränder eng genug, damit die
+     Wochenplan-Tabelle mit allen 7 Zimmern bzw. 5 Spalten komfortabel
+     hineinpasst.
+   ========================================================================== */
+
+.print-only { display: none; }
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm 10mm 12mm 10mm;
+  }
+
+  html, body, #root {
+    background: #ffffff !important;
+    height: auto;
+  }
+
+  body {
+    color: #000000;
+    /* Hintergrundfarben & Rahmen werden in modernen Browsern nur gedruckt,
+       wenn explizit erlaubt. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Element zwingen, nach sich einen Seiten-Umbruch zuzulassen aber nicht
+     mitten in Tabellen-Zeilen zu brechen. */
+  .print-page {
+    page-break-after: always;
+    break-after: page;
+  }
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  table.print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+  }
+  table.print-table th,
+  table.print-table td {
+    border: 0.5pt solid #444c5d;
+    padding: 2mm 2mm;
+    vertical-align: top;
+  }
+  table.print-table thead th {
+    background: #eef1d9 !important;
+    font-weight: 600;
+  }
+  table.print-table .print-sub {
+    background: #f4f4f2 !important;
+  }
+
+  /* Farbiger Block für Arzt-Kennzeichnung */
+  .print-dot {
+    display: inline-block;
+    width: 8pt;
+    height: 8pt;
+    margin-right: 4pt;
+    border-radius: 1pt;
+    vertical-align: middle;
+  }
+
+  /* Gantt-ähnliche Zimmer-Druckansicht */
+  .print-gantt-row {
+    display: grid;
+    grid-template-columns: 28mm 1fr;
+    border-top: 0.5pt solid #bbb;
+    min-height: 10mm;
+  }
+  .print-gantt-row:first-child { border-top: 0.75pt solid #444c5d; }
+  .print-gantt-label {
+    font-size: 10pt;
+    font-weight: 600;
+    padding: 2mm 2mm;
+    border-right: 0.5pt solid #bbb;
+    background: #f4f4f2;
+  }
+  .print-gantt-track {
+    position: relative;
+    background: repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc((100% / 14) - 0.25pt),
+      #ddd calc((100% / 14) - 0.25pt),
+      #ddd calc(100% / 14)
+    );
+    padding: 1.5mm 0;
+  }
+  .print-gantt-block {
+    position: absolute;
+    top: 1.5mm;
+    bottom: 1.5mm;
+    border: 0.5pt solid #444;
+    border-left-width: 1.5pt;
+    padding: 1mm 1mm;
+    font-size: 8pt;
+    line-height: 1.1;
+    overflow: hidden;
+  }
+}

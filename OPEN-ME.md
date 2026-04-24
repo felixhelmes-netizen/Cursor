@@ -4,14 +4,14 @@
 
 **Öffne diesen Link auf deinem iPhone/iPad in Safari:**
 
-👉 **<https://litter.catbox.moe/dxorse.html>** 👈
+👉 **<https://litter.catbox.moe/u1q481.html>** 👈
 
 - Funktioniert sofort, ohne Anmeldung, ohne GitHub-Konto.
-- Hochgeladen am 23.04.2026 um 22:05 UTC.
-- **Neu in dieser Version:** Kalender­wochen-Navigation mit „Heute"-
-  Sprung, eigener Urlaubs-Tab mit Zeitraum-Eingabe, Jahres­übersicht
-  mit KW-Raster, Feiertage Baden-Württemberg automatisch berechnet
-  (inkl. Ostern/Pfingsten/Fronleichnam).
+- Hochgeladen am 24.04.2026.
+- **Neu in dieser Version:** Sichern/Wiederherstellen als JSON-Datei
+  (komplette Übertragung zwischen Geräten), Backup-Erinnerung nach
+  14 Tagen, **Drucken-Knopf** für DIN-A4-Ausdruck des Wochenplans
+  oder des Zimmerplans.
 - **Verfällt nach 72 Stunden** (Dienst löscht Dateien automatisch).
 - Wenn der Link abgelaufen ist, sag mir einfach Bescheid — ich lade
   sofort eine neue Version hoch.
@@ -104,6 +104,45 @@ weniger Sekunden einen neuen an.
 | Sarina Appelt | Indigo |
 | Christine Kühn | Pink |
 | Tini Sellenthin | Amber |
+
+## 💾 Daten sichern und zwischen Geräten übertragen
+
+Der Browser speichert alles **lokal** auf dem Gerät, auf dem du die App
+öffnest. Für Backups und den Umzug auf einen anderen Rechner oder das
+Handy gibt es die **Sichern**-Schaltfläche oben rechts:
+
+- **Als Datei sichern (.json)** — lädt eine einzelne Datei mit deinem
+  kompletten Stand herunter: alle geplanten Wochen, Zimmerzuweisungen,
+  Urlaube und den Verlauf. Speichere sie auf USB-Stick, iCloud,
+  Dropbox, Google Drive oder wo auch immer du magst.
+- **Aus Datei wiederherstellen** — wähle eine früher heruntergeladene
+  Sicherungs-Datei; der aktuelle Stand auf diesem Gerät wird nach
+  Rückfrage damit ersetzt.
+- **CSV-Export dieser Woche** — einzelne KW als Excel-kompatible
+  Tabelle (nur zum Lesen in anderen Programmen, nicht zur
+  Wiederherstellung).
+
+**Backup-Erinnerung.** Wenn du 14 Tage lang keine Sicherung erstellt
+hast, zeigt ein oranger Hinweis-Banner oben im Fenster, dass du das
+nachholen solltest. So können keine Daten durch versehentlich
+geleerten Browser-Cache verlorengehen.
+
+## 🖨 Drucken (DIN A4)
+
+Oben rechts findest du einen **Drucken**-Knopf mit zwei Unter-Optionen:
+
+- **WP** — druckt den Wochenplan der aktuell angezeigten
+  Kalenderwoche: Tabelle Arzt × Mo–Do mit Zeitblöcken, Pausen, Labels
+  (HB-Puffer, VSS-Puffer, HBR/HBA/VSS/ST) und Ist/Soll-Stunden.
+- **ZP** — druckt den Zimmerplan des aktuell gewählten Tages: 
+  Gantt-artige Visualisierung mit einer Zeile pro Zimmer
+  (07:00–21:00), darunter „Ohne Zimmer" für HB- und VSS-Termine,
+  plus Farb-Legende der anwesenden Ärzt:innen.
+
+Der Ausdruck ist auf **DIN A4 im Querformat** optimiert, mit Datum,
+Kalenderwoche und Druckzeitpunkt im Kopf. Über den Druckdialog kann
+der Mac das Ganze wahlweise auf Papier drucken oder als PDF speichern
+(„PDF … → In Vorschau sichern").
 
 ## 📅 Kalender, Urlaube und Feiertage
 
